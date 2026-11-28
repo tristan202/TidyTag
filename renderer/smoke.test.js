@@ -33,3 +33,10 @@ test('the web lookup cannot switch source while a call runs, and loads releases 
   assert.match(setBusy, /\[name="source"\]/);
   assert.match(src, /API\.webRelease\(relSource,/);
 });
+
+test('the analysis progress window stops with Afbryd, as 1.2', () => {
+  // 1.2's RunWorkBatch button is rsRGAfbryd; Annuller was a plan slip
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, 'analysis.js'), 'utf8');
+  const prog = src.slice(src.indexOf('function progress'), src.indexOf('function actions'));
+  assert.match(prog, /RS\.rsRGAfbryd/);
+});

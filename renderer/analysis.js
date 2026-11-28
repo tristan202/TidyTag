@@ -65,7 +65,7 @@
   let current = 0, lastId = 0, onProgress = null;
   function progress(title, fmt, total) {
     const m = FORMS.modal(`<h2>${esc(title)}</h2><div class="lbl" data-text></div><progress max="${total}" value="0"></progress>
-      <div class="modal-buttons"><span class="grow"></span><button class="btn" data-cancel>${esc(label(t('Annuller')))}</button></div>`,
+      <div class="modal-buttons"><span class="grow"></span><button class="btn" data-cancel>${esc(label(t(RS.rsRGAfbryd)))}</button></div>`,
     { cls: 'form wide analysis-progress', onEscape: () => API.analysisCancel() });
     const text = m.el.querySelector('[data-text]'), bar = m.el.querySelector('progress');
     const show = (done, n) => { text.textContent = t(fmt, done, n); bar.max = n; bar.value = done; };
