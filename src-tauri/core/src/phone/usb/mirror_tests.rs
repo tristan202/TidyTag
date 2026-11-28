@@ -227,3 +227,25 @@ fn names_and_wanted() {
     assert!(!wanted_on_download("a.docx"));
     assert!(mirror_folder_for(r"Pixel\Music:Rock?").ends_with(r"Phone\Pixel_Music_Rock_"));
 }
+
+/// TidyTag's own temporary files (a save in progress) never go to the phone.
+#[test]
+fn own_temp_files_are_not_sent() {
+    let (_w, phone, mirror, names) = setup("tmp");
+    download_phone_folder(0, &s(&phone), r"Test\Rock", &mirror).unwrap();
+    let mut m = Mirror::load(&mirror).unwrap();
+    std::fs::write(mirror.join(format!("{}.tidytag-tmp", names[0])), b"half").unwrap();
+    let (n, e) = m.sync(0, true);
+    assert_eq!((n, e.len()), (0, 0), "{e:?}");
+    assert!(!phone.join(format!("{}.tidytag-tmp", names[0])).exists());
+}
+
+/// The download empties its folder first: never a drive root or a nameless path (which would be
+/// all of Phone\, with other working copies). Only paths are checked here; nothing is deleted.
+#[test]
+fn working_copy_folder_must_have_a_name() {
+    assert!(!is_working_copy_folder(Path::new(r"C:\")));
+    assert!(!is_working_copy_folder(Path::new("")));
+    assert!(!is_working_copy_folder(Path::new(r"\\server\share")));
+    assert!(is_working_copy_folder(&std::env::temp_dir().join("x").join("Rock")));
+}

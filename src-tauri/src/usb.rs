@@ -6,7 +6,7 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 use tidytag_core::phone::usb::mirror::Mirror;
 use tidytag_core::phone::usb::{download_phone_folder, find_mirror_root, mirror_folder_for, pick_device_folder, shell::with_sta, Picked, MANIFEST};
 use tidytag_core::rename::LogItem;
@@ -86,32 +86,58 @@ pub async fn phone_open_folder(app: AppHandle, caption: String) -> Option<Picked
     tauri::async_runtime::spawn_blocking(move || with_sta(|| pick_device_folder(owner, &caption))).await.ok().flatten()
 }
 
-/// Copies the picked phone folder to its working copy and returns that folder. A working copy
-/// of the same folder (open now, or left from before) sends what it still holds first.
+/// Sends what changed while holding the working copy, so a rename or a folder change waits for
+/// the sync instead of getting lost (1.2 queued them). The timer's call (not `force`) gives up
+/// at once when a sync is already running.
+// from: PhoneSyncNow, TPhoneMirror.Sync (FBusy)
+fn sync_locked(state: &MirrorState, owner: isize, force: bool) -> Sent {
+    let mut g = if force {
+        state.0.lock().unwrap_or_else(|e| e.into_inner())
+    } else {
+        match state.0.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => return Sent { sent: 0, errors: Vec::new() },
+        }
+    };
+    let Some(m) = g.as_mut() else { return Sent { sent: 0, errors: Vec::new() } };
+    let (sent, errors) = sync_now(m, owner, force);
+    Sent { sent, errors }
+}
+
+/// The download of ActPhoneOpenExecute: a working copy of the same folder (open now, or left
+/// from before) sends what it still holds first; when that fails, nothing is emptied.
 // from: ActPhoneOpenExecute
+fn download_into(state: &MirrorState, owner: isize, key: &str, title: &str, local: &Path) -> Result<(), String> {
+    let mut g = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let errors = if g.as_ref().is_some_and(|m| same(&m.root, local)) {
+        let errors = g.as_mut().map(|m| sync_now(m, owner, true).1).unwrap_or_default();
+        if errors.is_empty() {
+            *g = None;
+        }
+        errors
+    } else if tidytag_core::fsl::exists_file(&local.join(MANIFEST)) {
+        Mirror::load(local).map(|mut old| sync_now(&mut old, owner, true).1).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    if !errors.is_empty() {
+        // the working copy still holds changes the phone does not have: not emptied
+        return Err(errors.join("
+"));
+    }
+    with_sta(|| download_phone_folder(owner, key, title, local))
+}
+
+/// Copies the picked phone folder to its working copy and returns that folder.
 #[tauri::command]
-pub async fn phone_download(app: AppHandle, state: State<'_, MirrorState>, key: String, title: String) -> Result<String, String> {
+pub async fn phone_download(app: AppHandle, key: String, title: String) -> Result<String, String> {
     let owner = owner(&app);
     let local = mirror_folder_for(&title);
-    let open = {
-        let mut g = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        if g.as_ref().is_some_and(|m| same(&m.root, &local)) { g.take() } else { None }
-    };
-    let local2 = local.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        with_sta(|| {
-            if let Some(mut m) = open {
-                m.sync(owner, true);
-            } else if tidytag_core::fsl::exists_file(&local2.join(MANIFEST)) {
-                if let Ok(mut old) = Mirror::load(&local2) {
-                    old.sync(owner, true);
-                }
-            }
-            download_phone_folder(owner, &key, &title, &local2)
-        })
-    })
-    .await
-    .map_err(|e| e.to_string())??;
+    let l2 = local.clone();
+    tauri::async_runtime::spawn_blocking(move || download_into(&app.state::<MirrorState>(), owner, &key, &title, &l2))
+        .await
+        .map_err(|e| e.to_string())??;
     Ok(local.to_string_lossy().into_owned())
 }
 
@@ -124,28 +150,16 @@ pub async fn mirror_enter(app: AppHandle, folder: String) -> Result<Option<Mirro
 }
 
 /// Sends what changed (the timer; `force` when leaving or closing).
-// from: PhoneSyncNow
 #[tauri::command]
-pub async fn mirror_sync(app: AppHandle, state: State<'_, MirrorState>, force: bool) -> Result<Sent, String> {
+pub async fn mirror_sync(app: AppHandle, force: bool) -> Result<Sent, String> {
     let owner = owner(&app);
-    let taken = state.0.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let Some(mut m) = taken else { return Ok(Sent { sent: 0, errors: Vec::new() }) };
-    let (m, (sent, errors)) = tauri::async_runtime::spawn_blocking(move || {
-        let r = sync_now(&mut m, owner, force);
-        (m, r)
-    })
-    .await
-    .map_err(|e| e.to_string())?;
-    let mut g = state.0.lock().unwrap_or_else(|e| e.into_inner());
-    if g.is_none() {
-        *g = Some(m); // unless another folder was entered meanwhile
-    }
-    Ok(Sent { sent, errors })
+    tauri::async_runtime::spawn_blocking(move || sync_locked(&app.state::<MirrorState>(), owner, force)).await.map_err(|e| e.to_string())
 }
 
+/// After a rename or undo; waits (off the window's thread) for a running sync.
 #[tauri::command]
-pub fn mirror_renamed(state: State<'_, MirrorState>, log: Vec<LogItem>, reverse: bool) {
-    renamed(&state, &log, reverse)
+pub async fn mirror_renamed(app: AppHandle, log: Vec<LogItem>, reverse: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || renamed(&app.state::<MirrorState>(), &log, reverse)).await.map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -181,5 +195,52 @@ mod tests {
         drop(state);
         let _ = std::process::Command::new("attrib").args(["-h"]).arg(root.join(MANIFEST)).status();
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A temp "phone" folder with a big file, downloaded to a working copy.
+    fn phone_and_copy(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let d = std::env::temp_dir().join(format!("tidytag-usbcmd-{name}-{}", std::process::id()));
+        let _ = std::process::Command::new("attrib").args(["-h", "/s"]).arg(d.join("*")).status();
+        let _ = std::fs::remove_dir_all(&d);
+        let phone = d.join("phone").join("Rock");
+        std::fs::create_dir_all(&phone).unwrap();
+        std::fs::write(phone.join("a.mp3"), b"a").unwrap();
+        let copy = d.join("copy").join("Rock");
+        tidytag_core::phone::usb::download_phone_folder(0, &phone.to_string_lossy(), r"Test\Rock", &copy).unwrap();
+        (d, phone, copy)
+    }
+
+    /// A rename while the timer's sync is sending is not lost: the sync keeps the working copy
+    /// locked, and the rename waits for it (1.2 queued renames during a sync).
+    #[test]
+    fn rename_during_a_sync_waits() {
+        let (_d, _phone, copy) = phone_and_copy("race");
+        std::fs::write(copy.join("big.mp3"), vec![1u8; 200_000_000]).unwrap(); // a long copy to the "phone"
+        let state = std::sync::Arc::new(MirrorState::default());
+        enter(&state, 0, &copy).unwrap();
+        let s2 = state.clone();
+        let t = std::thread::spawn(move || sync_locked(&s2, 0, true));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(state.0.try_lock().is_err(), "the sync holds the working copy");
+        std::fs::rename(copy.join("a.mp3"), copy.join("b.mp3")).unwrap();
+        renamed(&state, &[LogItem { old_name: copy.join("a.mp3").to_string_lossy().into(), new_name: copy.join("b.mp3").to_string_lossy().into() }], false);
+        let sent = t.join().unwrap();
+        assert!(sent.errors.is_empty(), "{:?}", sent.errors);
+        let manifest = std::fs::read_to_string(copy.join(MANIFEST)).unwrap();
+        assert!(manifest.contains("F\tb.mp3\t"), "the rename is noted: {manifest}");
+    }
+
+    /// Opening the same phone folder again empties the working copy: not when the old copy
+    /// could not send everything (those changes would be lost).
+    #[test]
+    fn redownload_keeps_unsent_changes() {
+        let (_d, phone, copy) = phone_and_copy("redl");
+        let state = MirrorState::default();
+        enter(&state, 0, &copy).unwrap();
+        std::fs::rename(&phone, phone.with_file_name("away")).unwrap(); // the phone folder is gone
+        std::fs::write(copy.join("new.mp3"), b"unsent").unwrap();
+        let r = download_into(&state, 0, &phone.with_file_name("away").to_string_lossy(), r"Test\Rock", &copy);
+        assert!(r.is_err(), "refused");
+        assert!(copy.join("new.mp3").exists(), "the unsent change is kept");
     }
 }

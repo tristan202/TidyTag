@@ -31,7 +31,8 @@
   /** 'sync' when the timer may send: a working copy is open, no files are being read and no
    *  dialog (which may be writing) is open. */
   // from: TimerPhoneTimer
-  const syncPlan = ({ hasMirror, scanning, modalOpen }) => (hasMirror && !scanning && !modalOpen ? 'sync' : 'wait');
+  // not while TidyTag writes either: a save in progress has a <file>.tidytag-tmp next to the file
+  const syncPlan = ({ hasMirror, scanning, modalOpen, writing }) => (hasMirror && !scanning && !modalOpen && !writing ? 'sync' : 'wait');
 
   /** null, or the question to ask before closing when changes could not be sent. */
   // from: FormCloseQuery

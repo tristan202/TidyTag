@@ -383,7 +383,8 @@ fn new_files(root: &Path, rel_dir: &str, known: &std::collections::HashSet<Strin
         let rel = format!("{rel_dir}{}", e.name);
         if e.is_dir {
             new_files(root, &format!("{rel}\\"), known, out);
-        } else if !known.contains(&rel.to_lowercase()) && !e.name.to_lowercase().ends_with(".tmp") {
+        } else if !known.contains(&rel.to_lowercase()) && !e.name.to_lowercase().ends_with(".tmp") && !e.name.to_lowercase().ends_with(".tidytag-tmp") {
+            // .tidytag-tmp: TidyTag's own save in progress
             out.push(rel);
         }
     }

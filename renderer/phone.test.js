@@ -44,6 +44,8 @@ test('sync plan', () => {
   assert.strictEqual(PHONE.syncPlan({ hasMirror: true, scanning: true, modalOpen: false }), 'wait');
   assert.strictEqual(PHONE.syncPlan({ hasMirror: true, scanning: false, modalOpen: true }), 'wait');
   assert.strictEqual(PHONE.syncPlan({ hasMirror: false, scanning: false, modalOpen: false }), 'wait');
+  // a save in progress writes <file>.tidytag-tmp next to the file: not while that happens
+  assert.strictEqual(PHONE.syncPlan({ hasMirror: true, scanning: false, modalOpen: false, writing: true }), 'wait');
 });
 
 // from: FormCloseQuery

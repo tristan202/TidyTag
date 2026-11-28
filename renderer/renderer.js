@@ -109,12 +109,16 @@
     API.window().setTitle(state.mirror ? PHONE.mirrorCaption(state.mirror.title, state.mirror.root, state.folder, t) : PHONE.caption(state.folder, t));
   }
   // from: PhoneSyncNow — what the working copy sends; the timer, leaving and closing call it
-  let mirrorBusy = false;
+  let mirrorRunning = null;
   async function mirrorSync(force) {
-    if (!state.mirror || mirrorBusy) return null;
-    mirrorBusy = true;
+    if (!state.mirror) return null;
+    if (mirrorRunning) {
+      if (!force) return null; // the timer: the running send is enough
+      await mirrorRunning.catch(() => {}); // leaving or closing: then send what is left
+    }
+    mirrorRunning = API.mirrorSync(force);
     let r;
-    try { r = await API.mirrorSync(force); } catch (e) { r = { sent: 0, errors: [String(e)] }; } finally { mirrorBusy = false; }
+    try { r = await mirrorRunning; } catch (e) { r = { sent: 0, errors: [String(e)] }; } finally { mirrorRunning = null; }
     if (r.sent > 0) {
       state.message = t(RS.rsSendtTilTelefon, r.sent);
       updateStatus();
@@ -128,7 +132,8 @@
   }
   // from: TimerPhoneTimer (every 2 s)
   setInterval(() => {
-    if (PHONE.syncPlan({ hasMirror: !!state.mirror, scanning: state.scanning, modalOpen: !!document.querySelector('.modal-back') }) === 'sync') mirrorSync(false);
+    if (PHONE.syncPlan({ hasMirror: !!state.mirror, scanning: state.scanning, modalOpen: !!document.querySelector('.modal-back'),
+      writing: state.writing || state.busyWrites > 0 }) === 'sync') mirrorSync(false);
   }, 2000);
 
   async function navigate(path, { fromTree = false } = {}) {
@@ -225,15 +230,18 @@
   for (const k of ['saveTag', 'coverFromTags', 'coverAsFolder', 'resizeFolderCovers', 'writeFile', 'executeRename',
     'undoRename', 'renameOne', 'recycle', 'copyMove', 'savePlaylist']) API[k] = counted(API[k]);
   API.window().onCloseRequested(async (ev) => { // Tauri waits for this before it closes
-    if (state.mirror) {
-      const text = PHONE.closeSync(await mirrorSync(true), t);
-      if (text && !(await DIALOG.confirm(t(RS.rsTelefon), text))) { ev.preventDefault(); return; }
-    }
     const action = SAVE.closeAction(state, TAGEDITOR.isOpen());
     if (action === 'wait') {
       ev.preventDefault();
       DIALOG.info(t('Vent, til gemningen er færdig.'));
-    } else if (action === 'ask' && !(await TAGEDITOR.closeQuery())) ev.preventDefault();
+      return;
+    }
+    if (action === 'ask' && !(await TAGEDITOR.closeQuery())) { ev.preventDefault(); return; }
+    // from: FormCloseQuery — what the working copy still holds goes to the phone first
+    if (state.mirror) {
+      const text = PHONE.closeSync(await mirrorSync(true), t);
+      if (text && !(await DIALOG.confirm(t(RS.rsTelefon), text))) ev.preventDefault();
+    }
   });
 
   API.on('write-progress', (msg) => {

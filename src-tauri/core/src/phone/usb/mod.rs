@@ -105,6 +105,12 @@ pub(crate) fn set_hidden(p: &Path, hidden: bool) {
     let _ = unsafe { SetFileAttributesW(&HSTRING::from(p.as_os_str()), a) };
 }
 
+/// A folder the download may empty: it has a name of its own (never a drive root, a share, or
+/// an empty path, which would be all of Phone\ with other working copies).
+pub fn is_working_copy_folder(p: &Path) -> bool {
+    p.file_name().is_some_and(|n| !n.is_empty()) && p.parent().is_some_and(|q| !q.as_os_str().is_empty())
+}
+
 // from: DeleteTree
 fn delete_tree(dir: &Path) {
     for e in crate::fsl::list_dir(dir).unwrap_or_default() {
@@ -123,6 +129,9 @@ fn delete_tree(dir: &Path) {
 // from: DownloadPhoneFolder
 pub fn download_phone_folder(owner: isize, key: &str, title: &str, local_root: &Path) -> Result<(), String> {
     use shell::*;
+    if !is_working_copy_folder(local_root) {
+        return Err(format!("{KOPIERING_MISLYKKEDES}|{}", local_root.display()));
+    }
     let root = item_from(key).ok_or(MAPPEN_FINDES_IKKE)?;
     if crate::fsl::exists_dir(local_root) {
         delete_tree(local_root);
