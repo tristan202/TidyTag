@@ -44,9 +44,22 @@ pub fn with_sta<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     })
 }
 
+/// COM for this thread, once (STA, as the shell's copy engine wants; a thread that already
+/// has COM keeps its own).
+fn ensure_com() {
+    thread_local!(static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    DONE.with(|d| {
+        if !d.get() {
+            let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+            d.set(true);
+        }
+    });
+}
+
 /// An item from its key: 'P:' + hex of an ID list (phones), else a parsing name (paths).
 // from: ItemFrom
 pub fn item_from(key: &str) -> Option<IShellItem> {
+    ensure_com();
     if let Some(hex) = key.strip_prefix("P:") {
         let raw: Vec<u8> = (0..hex.len() / 2).map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()).collect::<Option<_>>()?;
         if raw.is_empty() {
@@ -211,6 +224,7 @@ pub struct Op {
 
 impl Op {
     pub fn new(owner: isize, flags: u32) -> Option<Op> {
+        ensure_com();
         unsafe {
             let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL).ok()?;
             op.SetOperationFlags(FILEOPERATION_FLAGS(flags)).ok()?;
