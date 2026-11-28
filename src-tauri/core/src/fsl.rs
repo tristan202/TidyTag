@@ -1,0 +1,822 @@
+//! One way to open and change files, for local paths and for files on a phone running TidyTag
+//! Companion. Phone paths look like network paths, `\\TidyTag-Phone\<phone>\Music\a.mp3`, so
+//! the path functions keep working; everything else goes to the phone over the network.
+//! Local paths behave exactly as std::fs. Never call std::fs on a phone path: Windows would
+//! look up \\TidyTag-Phone on the network.
+// from: filelayer.pas
+
+use crate::phone::client::{phone_by_name, Phone, PhoneEntry};
+use std::collections::HashMap;
+use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+pub const PHONE_PREFIX: &str = r"\\TidyTag-Phone\";
+const TELEFON_IKKE_FUNDET: &str = "Telefonen \"%s\" er ikke parret eller kan ikke nås. Start TidyTag Companion på telefonen.";
+const KUN_LAESNING: &str = "Filen er åbnet kun til læsning";
+const BLOCK: i64 = 65536;
+const FLUSH_AT: usize = 1024 * 1024;
+const PEEK_HEAD: usize = 65536;
+const PEEK_TAIL: usize = 8192;
+const PEEK_BATCH: usize = 100;
+const FORBIDDEN: &str = "\\:*?\"<>|";
+const TEMP_EXT: &str = ".tidytag-tmp";
+
+struct PeekEntry {
+    size: i64,
+    mtime: i64,
+    head: Vec<u8>,
+    tail: Vec<u8>,
+}
+
+static PHONES: Mutex<Option<HashMap<String, Arc<Phone>>>> = Mutex::new(None);
+static PEEKS: Mutex<Option<HashMap<String, PeekEntry>>> = Mutex::new(None);
+
+fn key(p: &Path) -> String {
+    p.to_string_lossy().to_lowercase()
+}
+
+// from: IsPhonePath
+pub fn is_phone_path(p: &Path) -> bool {
+    let s = p.to_string_lossy();
+    s.len() >= PHONE_PREFIX.len() && s.is_char_boundary(PHONE_PREFIX.len()) && s[..PHONE_PREFIX.len()].eq_ignore_ascii_case(PHONE_PREFIX)
+        || s.eq_ignore_ascii_case(&PHONE_PREFIX[..PHONE_PREFIX.len() - 1])
+}
+
+/// Characters Windows forbids become U+F000 + code in TidyTag paths (as WSL does).
+// from: PhoneToLocalName
+pub fn phone_to_local_name(name: &str) -> String {
+    name.chars().map(|c| if FORBIDDEN.contains(c) { char::from_u32(0xF000 + c as u32).unwrap() } else { c }).collect()
+}
+
+// from: LocalToPhoneName
+pub fn local_to_phone_name(name: &str) -> String {
+    name.chars()
+        .map(|c| match c as u32 {
+            v @ 0xF000..=0xF07F if FORBIDDEN.contains(char::from_u32(v - 0xF000).unwrap()) => char::from_u32(v - 0xF000).unwrap(),
+            _ => c,
+        })
+        .collect()
+}
+
+/// `\\TidyTag-Phone\Pixel\Music\a.mp3` -> ("Pixel", "Music/a.mp3")
+// from: SplitPhonePath
+pub fn split_phone_path(p: &Path) -> (String, String) {
+    let s = p.to_string_lossy();
+    let rest = s.get(PHONE_PREFIX.len()..).unwrap_or("").trim_end_matches('\\');
+    match rest.split_once('\\') {
+        None => (rest.to_string(), String::new()),
+        Some((name, rel)) => (name.to_string(), rel.split('\\').map(local_to_phone_name).collect::<Vec<_>>().join("/")),
+    }
+}
+
+fn rel_of(p: &Path) -> String {
+    split_phone_path(p).1
+}
+
+/// The connected phone for a phone path.
+// from: PhoneForPath
+pub fn phone_for_path(p: &Path) -> Result<Arc<Phone>, String> {
+    let (name, _) = split_phone_path(p);
+    let mut g = PHONES.lock().unwrap_or_else(|e| e.into_inner());
+    let map = g.get_or_insert_with(HashMap::new);
+    if let Some(ph) = map.get(&name.to_lowercase()) {
+        return Ok(ph.clone());
+    }
+    let ph = Arc::new(phone_by_name(&name).ok_or_else(|| format!("{TELEFON_IKKE_FUNDET}|{name}"))?);
+    map.insert(name.to_lowercase(), ph.clone());
+    Ok(ph)
+}
+
+/// Forgets connections (after pairing changes or a lost phone).
+// from: ResetPhones
+pub fn reset_phones() {
+    *PHONES.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *PEEKS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+fn forget_peek(p: &Path) {
+    if let Some(m) = PEEKS.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        m.remove(&key(p));
+    }
+}
+
+fn take_peek(p: &Path) -> Option<PeekEntry> {
+    PEEKS.lock().unwrap_or_else(|e| e.into_inner()).as_mut()?.remove(&key(p))
+}
+
+fn ioerr(e: String) -> io::Error {
+    io::Error::other(e)
+}
+
+/// A phone file opened by TidyTag: reads come from the prefetched head/tail or one block window,
+/// writes are collected and sent as ranges.
+// from: TPhoneStream
+pub struct PhoneStream {
+    phone: Arc<Phone>,
+    path: PathBuf,
+    rel: String,
+    pos: i64,
+    size: i64,
+    writable: bool,
+    head: Vec<u8>,
+    tail: Vec<u8>,
+    tail_start: i64,
+    win: Vec<u8>,
+    win_start: i64,
+    pending: Vec<(i64, Vec<u8>)>,
+    pending_bytes: usize,
+    // an in-place save that needs more than one request goes to a copy that replaces the
+    // original at the end, so a lost connection never leaves a half-written file
+    in_place: bool,
+    shadow: bool,
+    target: String,
+    orig_size: i64,
+    finished: bool,
+}
+
+impl PhoneStream {
+    fn open(path: &Path, writable: bool, create: bool) -> Result<PhoneStream, String> {
+        let phone = phone_for_path(path)?;
+        let rel = rel_of(path);
+        let mut s = PhoneStream {
+            phone,
+            path: path.to_path_buf(),
+            rel: rel.clone(),
+            pos: 0,
+            size: 0,
+            writable,
+            head: Vec::new(),
+            tail: Vec::new(),
+            tail_start: 0,
+            win: Vec::new(),
+            win_start: 0,
+            pending: Vec::new(),
+            pending_bytes: 0,
+            in_place: false,
+            shadow: false,
+            target: rel.clone(),
+            orig_size: 0,
+            finished: false,
+        };
+        if create {
+            s.phone.create_file(&rel)?;
+        } else {
+            let e = s.phone.stat(&rel)?.filter(|e| !e.is_dir).ok_or_else(|| format!("Unable to open file \"{}\"", path.display()))?;
+            s.size = e.size;
+            s.orig_size = e.size;
+            s.in_place = writable;
+            // what prefetch_tags fetched for a read: used once, and only if the file has not
+            // changed on the phone since
+            if let Some(p) = take_peek(path) {
+                if !writable && p.size == s.size && p.mtime == e.mtime {
+                    s.tail_start = s.size - p.tail.len() as i64;
+                    s.head = p.head;
+                    s.tail = p.tail;
+                }
+            }
+        }
+        if writable {
+            forget_peek(path);
+        }
+        Ok(s)
+    }
+
+    fn drop_caches(&mut self) {
+        self.head.clear();
+        self.tail.clear();
+        self.win.clear();
+    }
+
+    // from: TPhoneStream.Shadow
+    fn shadow(&mut self) -> Result<(), String> {
+        if !self.in_place || self.shadow {
+            return Ok(());
+        }
+        let tmp = format!("{}{TEMP_EXT}", self.target);
+        self.phone.create_file(&tmp)?;
+        if self.orig_size > 0 {
+            self.phone.copy_range(&self.target, 0, self.orig_size, &tmp, 0)?;
+        }
+        self.rel = tmp;
+        self.shadow = true;
+        Ok(())
+    }
+
+    // from: TPhoneStream.Flush
+    fn flush_pending(&mut self, last: bool) -> Result<(), String> {
+        if self.pending.is_empty() {
+            return Ok(());
+        }
+        // only the last flush of a single range can safely go straight into the original
+        if !(last && self.pending.len() == 1) {
+            self.shadow()?;
+        }
+        for (off, data) in std::mem::take(&mut self.pending) {
+            self.phone.write(&self.rel, off, &data)?;
+        }
+        self.pending_bytes = 0;
+        Ok(())
+    }
+
+    // from: TPhoneStream.SetSize
+    fn set_len(&mut self, n: i64) -> Result<(), String> {
+        if !self.writable {
+            return Err(KUN_LAESNING.into());
+        }
+        self.flush_pending(false)?;
+        self.shadow()?;
+        self.phone.truncate(&self.rel, n)?;
+        self.size = n;
+        self.drop_caches();
+        Ok(())
+    }
+
+    // from: TPhoneStream.Destroy
+    fn finish(&mut self) -> Result<(), String> {
+        if self.finished {
+            return Ok(());
+        }
+        self.finished = true;
+        let r = self.flush_pending(true).and_then(|_| if self.shadow { self.phone.rename(&self.rel, &self.target, true) } else { Ok(()) });
+        if self.writable {
+            forget_peek(&self.path);
+        }
+        r
+    }
+
+    // from: TPhoneStream.CopyRangeFrom
+    fn copy_range_from(&mut self, src: &mut PhoneStream, from: i64, count: i64) -> Result<(), String> {
+        self.flush_pending(false)?;
+        src.flush_pending(false)?;
+        self.shadow()?;
+        self.phone.copy_range(&src.rel, from, count, &self.rel, self.pos)?;
+        self.pos += count;
+        self.size = self.size.max(self.pos);
+        self.drop_caches();
+        Ok(())
+    }
+}
+
+impl Read for PhoneStream {
+    // from: TPhoneStream.Read
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if !self.pending.is_empty() {
+            self.flush_pending(false).map_err(ioerr)?;
+        }
+        if buf.is_empty() || self.pos >= self.size {
+            return Ok(0);
+        }
+        let mut n = (buf.len() as i64).min(self.size - self.pos);
+        let mut done = 0usize;
+        while n > 0 {
+            let take;
+            if self.pos < self.head.len() as i64 {
+                take = (self.head.len() as i64 - self.pos).min(n);
+                buf[done..done + take as usize].copy_from_slice(&self.head[self.pos as usize..(self.pos + take) as usize]);
+            } else if !self.tail.is_empty() && self.pos >= self.tail_start {
+                take = (self.size - self.pos).min(n);
+                let o = (self.pos - self.tail_start) as usize;
+                buf[done..done + take as usize].copy_from_slice(&self.tail[o..o + take as usize]);
+            } else if !self.win.is_empty() && self.pos >= self.win_start && self.pos < self.win_start + self.win.len() as i64 {
+                take = (self.win_start + self.win.len() as i64 - self.pos).min(n);
+                let o = (self.pos - self.win_start) as usize;
+                buf[done..done + take as usize].copy_from_slice(&self.win[o..o + take as usize]);
+            } else {
+                // one request for everything still needed, in whole blocks
+                let start = self.pos - self.pos % BLOCK;
+                let mut len = (self.pos + n - start + BLOCK - 1) / BLOCK * BLOCK;
+                if start + len > self.size {
+                    len = self.size - start;
+                }
+                self.win = self.phone.read(&self.rel, start, len as usize).map_err(ioerr)?;
+                self.win_start = start;
+                if self.win.is_empty() {
+                    break;
+                }
+                continue;
+            }
+            self.pos += take;
+            done += take as usize;
+            n -= take;
+        }
+        Ok(done)
+    }
+}
+
+impl Write for PhoneStream {
+    // from: TPhoneStream.Write
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if !self.writable {
+            return Err(ioerr(KUN_LAESNING.into()));
+        }
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        self.drop_caches();
+        match self.pending.last_mut() {
+            Some((off, d)) if *off + d.len() as i64 == self.pos => d.extend_from_slice(buf),
+            _ => self.pending.push((self.pos, buf.to_vec())),
+        }
+        self.pos += buf.len() as i64;
+        self.size = self.size.max(self.pos);
+        self.pending_bytes += buf.len();
+        if self.pending_bytes >= FLUSH_AT {
+            self.flush_pending(false).map_err(ioerr)?;
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(()) // sent at the 1 MiB mark and in finish(), as 1.2
+    }
+}
+
+impl Seek for PhoneStream {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.pos = match pos {
+            SeekFrom::Start(o) => o as i64,
+            SeekFrom::Current(o) => self.pos + o,
+            SeekFrom::End(o) => self.size + o,
+        };
+        Ok(self.pos as u64)
+    }
+}
+
+impl Drop for PhoneStream {
+    fn drop(&mut self) {
+        let _ = self.finish(); // writers call finish() themselves to see the error
+    }
+}
+
+/// A file on the PC or on a phone.
+pub enum LFile {
+    Local(std::fs::File),
+    Phone(Box<PhoneStream>),
+}
+
+impl LFile {
+    pub fn len(&self) -> i64 {
+        match self {
+            LFile::Local(f) => f.metadata().map(|m| m.len() as i64).unwrap_or(0),
+            LFile::Phone(s) => s.size,
+        }
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    pub fn set_len(&mut self, n: i64) -> io::Result<()> {
+        match self {
+            LFile::Local(f) => f.set_len(n as u64),
+            LFile::Phone(s) => s.set_len(n).map_err(ioerr),
+        }
+    }
+    /// Sends what is left and puts a shadow copy in place; a writer must call it to see errors.
+    pub fn finish(&mut self) -> Result<(), String> {
+        match self {
+            LFile::Local(_) => Ok(()),
+            LFile::Phone(s) => s.finish(),
+        }
+    }
+}
+
+impl Read for LFile {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            LFile::Local(f) => f.read(buf),
+            LFile::Phone(s) => s.read(buf),
+        }
+    }
+}
+impl Write for LFile {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match self {
+            LFile::Local(f) => f.write(buf),
+            LFile::Phone(s) => s.write(buf),
+        }
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            LFile::Local(f) => f.flush(),
+            LFile::Phone(s) => s.flush(),
+        }
+    }
+}
+impl Seek for LFile {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        match self {
+            LFile::Local(f) => f.seek(pos),
+            LFile::Phone(s) => s.seek(pos),
+        }
+    }
+}
+
+fn local_err(p: &Path, e: io::Error) -> String {
+    format!("{}: {e}", p.display())
+}
+
+pub fn open_read(p: &Path) -> Result<LFile, String> {
+    if is_phone_path(p) {
+        return PhoneStream::open(p, false, false).map(|s| LFile::Phone(Box::new(s)));
+    }
+    std::fs::File::open(p).map(LFile::Local).map_err(|e| local_err(p, e))
+}
+
+pub fn open_rw(p: &Path) -> Result<LFile, String> {
+    if is_phone_path(p) {
+        return PhoneStream::open(p, true, false).map(|s| LFile::Phone(Box::new(s)));
+    }
+    std::fs::File::options().read(true).write(true).open(p).map(LFile::Local).map_err(|e| local_err(p, e))
+}
+
+/// Creates (or empties) the file, for reading and writing.
+pub fn create(p: &Path) -> Result<LFile, String> {
+    if is_phone_path(p) {
+        return PhoneStream::open(p, true, true).map(|s| LFile::Phone(Box::new(s)));
+    }
+    std::fs::File::options().read(true).write(true).create(true).truncate(true).open(p).map(LFile::Local).map_err(|e| local_err(p, e))
+}
+
+fn phone_stat(p: &Path) -> Option<PhoneEntry> {
+    phone_for_path(p).ok()?.stat(&rel_of(p)).ok()?
+}
+
+// from: FileExistsL
+pub fn exists_file(p: &Path) -> bool {
+    if is_phone_path(p) {
+        return phone_stat(p).is_some_and(|e| !e.is_dir);
+    }
+    p.is_file()
+}
+
+// from: DirectoryExistsL
+pub fn exists_dir(p: &Path) -> bool {
+    if is_phone_path(p) {
+        return phone_stat(p).is_some_and(|e| e.is_dir);
+    }
+    p.is_dir()
+}
+
+/// Not between the PC and a phone, nor between two phones.
+// from: RenameFileL
+pub fn rename(old: &Path, new: &Path) -> Result<(), String> {
+    match (is_phone_path(old), is_phone_path(new)) {
+        (false, false) => std::fs::rename(old, new).map_err(|e| local_err(old, e)),
+        (true, true) => {
+            let ph = phone_for_path(old)?;
+            if !Arc::ptr_eq(&ph, &phone_for_path(new)?) {
+                return Err("rename between two phones".into());
+            }
+            ph.rename(&rel_of(old), &rel_of(new), false)?;
+            forget_peek(old);
+            Ok(())
+        }
+        _ => Err("rename between the PC and a phone".into()),
+    }
+}
+
+/// A real delete locally; on a phone only TidyTag's own temporary files are "deleted" (the
+/// app removes them at the next listing), anything else goes to the trash.
+// from: DeleteFileL
+pub fn delete(p: &Path) -> Result<(), String> {
+    if !is_phone_path(p) {
+        return std::fs::remove_file(p).map_err(|e| local_err(p, e));
+    }
+    if p.to_string_lossy().to_lowercase().ends_with(TEMP_EXT) {
+        return Ok(());
+    }
+    if trash(&[p.to_path_buf()]).is_empty() { Ok(()) } else { Err(format!("{}: trash refused", p.display())) }
+}
+
+/// Phone files to Android's trash; returns the paths that were not trashed (refused files,
+/// and every local path: those go to the Recycle Bin through fileops).
+// from: TrashFiles
+pub fn trash(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for p in paths {
+        if !is_phone_path(p) {
+            out.push(p.clone());
+            continue;
+        }
+        match phone_for_path(p).and_then(|ph| ph.trash(&[rel_of(p)])) {
+            Ok(refused) if refused.is_empty() => forget_peek(p),
+            _ => out.push(p.clone()),
+        }
+    }
+    out
+}
+
+// from: ForceDirectoriesL
+pub fn create_dir_all(p: &Path) -> Result<(), String> {
+    if !is_phone_path(p) {
+        return std::fs::create_dir_all(p).map_err(|e| local_err(p, e));
+    }
+    phone_for_path(p)?.mkdir(&rel_of(p))
+}
+
+/// Removes an empty folder.
+// from: RemoveDirL
+pub fn remove_dir(p: &Path) -> Result<(), String> {
+    if !is_phone_path(p) {
+        return std::fs::remove_dir(p).map_err(|e| local_err(p, e));
+    }
+    phone_for_path(p)?.rmdir(&rel_of(p))
+}
+
+/// The folder's entries; phone names come mapped to Windows-safe names.
+// from: ListDirL
+pub fn list_dir(p: &Path) -> Result<Vec<PhoneEntry>, String> {
+    if is_phone_path(p) {
+        let mut l = phone_for_path(p)?.list(&rel_of(p))?;
+        for e in &mut l {
+            e.name = phone_to_local_name(&e.name);
+        }
+        return Ok(l);
+    }
+    let rd = std::fs::read_dir(p).map_err(|e| local_err(p, e))?;
+    Ok(rd
+        .flatten()
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            let mtime = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+            Some(PhoneEntry { name: e.file_name().to_string_lossy().into_owned(), is_dir: m.is_dir(), size: m.len() as i64, mtime })
+        })
+        .collect())
+}
+
+/// Fetches the start and end of many phone files in one request, for reading their tags.
+// from: PrefetchTags
+pub fn prefetch_tags(files: &[PathBuf]) {
+    let mut batch: Vec<&PathBuf> = Vec::new();
+    let mut cur: Option<Arc<Phone>> = None;
+    let fetch = |ph: &Arc<Phone>, batch: &[&PathBuf]| {
+        let rels: Vec<String> = batch.iter().map(|p| rel_of(p)).collect();
+        let Ok(r) = ph.peek(&rels, PEEK_HEAD, PEEK_TAIL) else { return };
+        let mut g = PEEKS.lock().unwrap_or_else(|e| e.into_inner());
+        let map = g.get_or_insert_with(HashMap::new);
+        for pk in r {
+            if let Some(i) = rels.iter().position(|x| *x == pk.path) {
+                map.insert(key(batch[i]), PeekEntry { size: pk.size, mtime: pk.mtime, head: pk.head, tail: pk.tail });
+            }
+        }
+    };
+    for f in files.iter().filter(|f| is_phone_path(f)) {
+        let Ok(ph) = phone_for_path(f) else { continue };
+        if cur.as_ref().is_some_and(|c| !Arc::ptr_eq(c, &ph)) || batch.len() >= PEEK_BATCH {
+            if let Some(c) = &cur {
+                fetch(c, &batch);
+            }
+            batch.clear();
+        }
+        cur = Some(ph);
+        batch.push(f);
+    }
+    if let Some(c) = &cur {
+        fetch(c, &batch);
+    }
+}
+
+/// Modified time in ms since 1970.
+// from: GetPhoneMTime
+pub fn mtime_ms(p: &Path) -> Option<i64> {
+    if is_phone_path(p) {
+        return phone_stat(p).map(|e| e.mtime);
+    }
+    std::fs::metadata(p).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_millis() as i64)
+}
+
+// from: SetPhoneMTime
+pub fn set_mtime_ms(p: &Path, ms: i64) -> Result<(), String> {
+    if is_phone_path(p) {
+        return phone_for_path(p)?.set_mtime(&rel_of(p), ms);
+    }
+    let t = std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms.max(0) as u64);
+    std::fs::File::options().write(true).open(p).and_then(|f| f.set_modified(t)).map_err(|e| local_err(p, e))
+}
+
+/// fileio::replace_file_with for both kinds: on a phone an atomic rename over the target.
+// from: ReplacePhoneFile
+pub fn replace_file_with(temp: &Path, target: &Path) -> Result<(), String> {
+    if !is_phone_path(target) {
+        return crate::fileio::replace_file_with(temp, target);
+    }
+    let ph = phone_for_path(target)?;
+    ph.rename(&rel_of(temp), &rel_of(target), true)?;
+    forget_peek(target);
+    Ok(())
+}
+
+/// Lets the phone copy a range when both files are on one phone; false otherwise.
+// from: CopyOnPhone
+pub fn copy_on_phone(src: &mut LFile, dst: &mut LFile, from: i64, count: i64) -> Result<bool, String> {
+    match (src, dst) {
+        (LFile::Phone(s), LFile::Phone(d)) if Arc::ptr_eq(&s.phone, &d.phone) => d.copy_range_from(s, from, count).map(|_| true),
+        _ => Ok(false),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::phone::client::{discover, save_paired, set_phone_settings_file};
+    use crate::phone::testserver::{scratch, Server, DISCOVERY, PORT};
+    use std::io::{Read, Seek, SeekFrom, Write};
+
+    fn pattern(size: usize, seed: usize) -> Vec<u8> {
+        (0..size).map(|i| ((i + seed * 7) % 251) as u8).collect()
+    }
+    const P: &str = r"\\TidyTag-Phone\Testtelefon\";
+    fn pp(rel: &str) -> PathBuf {
+        PathBuf::from(format!("{P}{rel}"))
+    }
+
+    /// The server, its root folder and a paired 'Testtelefon' in a test ini.
+    fn setup(name: &str) -> Option<(Server, PathBuf)> {
+        let work = scratch(name);
+        let root = work.join("root");
+        std::fs::create_dir_all(root.join("Music")).unwrap();
+        set_phone_settings_file(Some(work.join("phones.ini")));
+        let server = Server::start(&root)?;
+        let info = discover(1500, DISCOVERY).into_iter().find(|i| i.port == PORT).expect("no phone");
+        save_paired(&info, "tok");
+        reset_phones();
+        Some((server, root))
+    }
+
+    #[test]
+    fn phone_paths_and_names() {
+        assert!(is_phone_path(&pp(r"Music\a.mp3")) && !is_phone_path(Path::new(r"C:\Music\a.mp3")), "phone paths are recognised");
+        assert!(is_phone_path(Path::new(r"\\tidytag-phone\x\y")));
+        assert_ne!(phone_to_local_name("Hvad?.mp3"), "Hvad?.mp3", "? is mapped to a Windows-safe character");
+        assert_eq!(local_to_phone_name(&phone_to_local_name("A:B*\"<>|?.mp3")), "A:B*\"<>|?.mp3", "forbidden characters round-trip");
+        let mapped = phone_to_local_name("A:B.mp3");
+        assert_eq!(pp(&format!(r"Music\{mapped}")).file_name().unwrap().to_string_lossy(), mapped, "a mapped name stays one file name");
+        assert_eq!(phone_to_local_name("Æblegrød & co (100%).mp3"), "Æblegrød & co (100%).mp3", "allowed characters unchanged");
+        assert_eq!(split_phone_path(&pp(&format!(r"Music\{mapped}"))), ("Testtelefon".to_string(), "Music/A:B.mp3".to_string()));
+        assert_eq!(split_phone_path(Path::new(r"\\TidyTag-Phone\Testtelefon")), ("Testtelefon".to_string(), String::new()));
+    }
+
+    #[test]
+    fn reads_by_block_and_exists() {
+        let Some((_s, root)) = setup("fsl-read") else { return };
+        std::fs::write(root.join("Music").join("blocks.bin"), pattern(200000, 0)).unwrap();
+        let mut f = open_read(&pp(r"Music\blocks.bin")).unwrap();
+        assert_eq!(f.len(), 200000, "size");
+        f.seek(SeekFrom::Start(65500)).unwrap();
+        let mut b = vec![0u8; 100];
+        assert_eq!(f.read(&mut b).unwrap(), 100, "read across a block border");
+        assert_eq!(b, pattern(200000, 0)[65500..65600], "the right bytes");
+        f.seek(SeekFrom::Start(199990)).unwrap();
+        assert_eq!(f.read(&mut b).unwrap(), 10, "read stops at the end");
+        assert!(exists_file(&pp(r"Music\blocks.bin")) && !exists_file(&pp(r"Music\none.bin")), "exists_file");
+        assert!(exists_dir(&pp("Music")) && !exists_dir(&pp(r"Music\blocks.bin")), "exists_dir");
+    }
+
+    #[test]
+    fn write_in_place_and_atomic() {
+        let Some((_s, root)) = setup("fsl-write") else { return };
+        let m = root.join("Music");
+        std::fs::write(m.join("w.bin"), pattern(1000, 3)).unwrap();
+        let mut f = open_rw(&pp(r"Music\w.bin")).unwrap();
+        f.seek(SeekFrom::Start(10)).unwrap();
+        f.write_all(&[7, 8, 9]).unwrap();
+        f.seek(SeekFrom::Start(0)).unwrap();
+        let mut b = vec![0u8; 14];
+        f.read_exact(&mut b).unwrap();
+        assert!(b[10] == 7 && b[12] == 9, "a write is read back through the same stream");
+        f.finish().unwrap();
+        let mut want = pattern(1000, 3);
+        want[10..13].copy_from_slice(&[7, 8, 9]);
+        assert_eq!(std::fs::read(m.join("w.bin")).unwrap(), want, "the phone file has exactly the change");
+
+        // a save that needs several requests must never leave a half-written original
+        std::fs::write(m.join("atomic.mp3"), pattern(3000000, 1)).unwrap();
+        let big = pattern(1500000, 77);
+        let mut f = open_rw(&pp(r"Music\atomic.mp3")).unwrap();
+        f.write_all(&big).unwrap(); // more than one flush
+        f.seek(SeekFrom::Start(2900000)).unwrap();
+        f.write_all(&[5, 5]).unwrap();
+        assert!(std::fs::read(m.join("atomic.mp3")).unwrap() == pattern(3000000, 1), "the original is untouched while the save is under way");
+        f.finish().unwrap();
+        let mut want = pattern(3000000, 1);
+        want[..big.len()].copy_from_slice(&big);
+        want[2900000..2900002].copy_from_slice(&[5, 5]);
+        assert!(std::fs::read(m.join("atomic.mp3")).unwrap() == want, "the finished save has every change");
+        assert!(!m.join("atomic.mp3.tidytag-tmp").exists(), "no temporary file left");
+    }
+
+    #[test]
+    fn rewrite_copies_audio_on_the_phone() {
+        let Some((_s, root)) = setup("fsl-copy") else { return };
+        let m = root.join("Music");
+        let orig = pattern(5000000, 11);
+        std::fs::write(m.join("big.mp3"), &orig).unwrap();
+        let tag = pattern(300000, 99);
+        let target = pp(r"Music\big.mp3");
+        let phone = phone_for_path(&target).unwrap();
+        let before = phone.bytes_sent();
+        let mut src = open_read(&target).unwrap();
+        let mut dst = create(&crate::fileio::temp_file_for(&target)).unwrap();
+        dst.write_all(&tag).unwrap();
+        let n = src.len() - 1000;
+        assert!(copy_on_phone(&mut src, &mut dst, 1000, n).unwrap(), "both on one phone");
+        dst.finish().unwrap();
+        drop(src);
+        replace_file_with(&crate::fileio::temp_file_for(&target), &target).unwrap();
+        assert!(phone.bytes_sent() - before < 400000, "less than 400 KB sent for a 5 MB file ({})", phone.bytes_sent() - before);
+        let mut want = tag.clone();
+        want.extend_from_slice(&orig[1000..]);
+        assert!(std::fs::read(m.join("big.mp3")).unwrap() == want, "the file is the new tag plus the audio");
+        assert!(!m.join("big.mp3.tidytag-tmp").exists(), "no temporary file left");
+    }
+
+    #[test]
+    fn changed_file_is_read_anew_and_write_stream_ignores_peek() {
+        let Some((_s, root)) = setup("fsl-cache") else { return };
+        let c = root.join("Music").join("c.mp3");
+        std::fs::write(&c, pattern(3000, 0)).unwrap();
+        prefetch_tags(&[pp(r"Music\c.mp3")]);
+        let mut f = open_rw(&pp(r"Music\c.mp3")).unwrap();
+        f.write_all(&[42]).unwrap();
+        f.finish().unwrap();
+        let mut b = [0u8; 1];
+        open_read(&pp(r"Music\c.mp3")).unwrap().read_exact(&mut b).unwrap();
+        assert_eq!(b[0], 42, "a new stream sees the write, not the prefetched bytes");
+        // changed on the phone itself (same size): the prefetched head must not be used
+        prefetch_tags(&[pp(r"Music\c.mp3")]);
+        std::fs::write(&c, pattern(3000, 9)).unwrap();
+        std::fs::File::options().write(true).open(&c).unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1262304000)).unwrap();
+        open_read(&pp(r"Music\c.mp3")).unwrap().read_exact(&mut b).unwrap();
+        assert_eq!(b[0], pattern(1, 9)[0], "a file changed on the phone is read anew");
+    }
+
+    #[test]
+    fn dirs_rename_list_delete_trash() {
+        let Some((_s, root)) = setup("fsl-ren") else { return };
+        let m = root.join("Music");
+        std::fs::write(m.join("r.mp3"), pattern(10, 0)).unwrap();
+        std::fs::write(m.join("w.bin"), pattern(10, 0)).unwrap();
+        create_dir_all(&pp(r"Music\Ny\Under")).unwrap();
+        let name = "Æblegrød & co (100%).mp3";
+        rename(&pp(r"Music\r.mp3"), &pp(&format!(r"Music\Ny\Under\{name}"))).unwrap();
+        assert!(m.join("Ny").join("Under").join(name).exists(), "renamed on the phone");
+        assert!(rename(&pp(r"Music\w.bin"), Path::new(r"C:\x.bin")).is_err(), "no rename between the phone and the PC");
+        assert!(list_dir(&pp(r"Music\Ny\Under")).unwrap().iter().any(|e| e.name == name), "list_dir on the phone");
+        assert!(delete(&crate::fileio::temp_file_for(&pp(r"Music\x.mp3"))).is_ok(), "deleting a temporary file is accepted");
+        assert_eq!(trash(&[pp(r"Music\w.bin")]).len(), 1, "trash refused by the desktop storage: kept");
+        assert!(m.join("w.bin").exists(), "still there");
+        remove_dir(&pp(r"Music\Ny\Under")).unwrap_err(); // not empty
+    }
+
+    #[test]
+    fn mtime_kept() {
+        let Some((_s, root)) = setup("fsl-time") else { return };
+        let d = root.join("Music").join("d.mp3");
+        std::fs::write(&d, pattern(10, 0)).unwrap();
+        let t2001 = std::time::UNIX_EPOCH + std::time::Duration::from_secs(981158400);
+        std::fs::File::options().write(true).open(&d).unwrap().set_modified(t2001).unwrap();
+        let ms = mtime_ms(&pp(r"Music\d.mp3")).expect("stamp read from the phone");
+        std::fs::File::options().write(true).open(&d).unwrap().set_modified(std::time::SystemTime::now()).unwrap();
+        set_mtime_ms(&pp(r"Music\d.mp3"), ms).unwrap();
+        let back = std::fs::metadata(&d).unwrap().modified().unwrap();
+        assert!(back.duration_since(t2001).unwrap_or_default().as_secs() < 60, "date put back");
+    }
+
+    #[test]
+    fn failed_save_leaves_original() {
+        let Some((mut s, root)) = setup("fsl-drop") else { return };
+        let m = root.join("Music");
+        let orig = pattern(100000, 5);
+        std::fs::write(m.join("drop.mp3"), &orig).unwrap();
+        let target = pp(r"Music\drop.mp3");
+        let temp = crate::fileio::temp_file_for(&target);
+        let mut src = open_read(&target).unwrap();
+        let mut dst = create(&temp).unwrap();
+        dst.write_all(&pattern(5000, 1)).unwrap();
+        copy_on_phone(&mut src, &mut dst, 0, 1000).unwrap();
+        s.stop(); // gone before the replace
+        let r = dst.finish().and_then(|_| replace_file_with(&temp, &target));
+        assert!(r.is_err(), "the save reports an error");
+        drop(src);
+        s.restart_on(PORT);
+        assert!(std::fs::read(m.join("drop.mp3")).unwrap() == orig, "the original is untouched");
+        std::thread::sleep(std::time::Duration::from_millis(2100)); // a phone that failed is checked again at most every 2 s
+        list_dir(&pp("Music")).unwrap();
+        assert!(!m.join("drop.mp3.tidytag-tmp").exists(), "the half temporary file is gone after a listing");
+    }
+
+    #[test]
+    fn local_paths_unchanged() {
+        let work = scratch("fsl-local");
+        let mut f = create(&work.join("local.bin")).unwrap();
+        assert!(matches!(f, LFile::Local(_)), "a local path gives a plain file");
+        f.write_all(&pattern(10, 0)).unwrap();
+        f.finish().unwrap();
+        drop(f);
+        assert!(exists_file(&work.join("local.bin")));
+        rename(&work.join("local.bin"), &work.join("local2.bin")).unwrap();
+        assert!(work.join("local2.bin").exists(), "renamed");
+        assert!(list_dir(&work).unwrap().iter().any(|e| e.name == "local2.bin" && e.size == 10));
+    }
+}

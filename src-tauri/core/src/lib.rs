@@ -8,6 +8,7 @@ pub mod dump;
 pub mod export;
 pub mod filename_tags;
 pub mod fileops;
+pub mod fsl;
 pub mod fileio;
 pub mod id3sync;
 pub mod loudness;
