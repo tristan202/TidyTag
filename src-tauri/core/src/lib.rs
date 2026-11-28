@@ -13,6 +13,7 @@ pub mod id3sync;
 pub mod loudness;
 pub mod model;
 pub mod musicanalysis;
+pub mod phone;
 pub mod playlist;
 pub mod read;
 pub mod replaygain;
