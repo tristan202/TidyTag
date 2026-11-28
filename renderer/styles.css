@@ -209,6 +209,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 .form-body { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
 .form-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; }
 .form-grid select { min-width: 220px; }
+.form-grid.indent { margin-left: 24px; }
+.analysis-dlg .chk-label { white-space: normal; }
+.analysis-progress progress { width: 100%; accent-color: var(--accent); }
 .input.num { width: 90px; }
 .check-list { display: flex; flex-direction: column; gap: 3px; max-height: 300px; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; }
 .check-list .chk-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

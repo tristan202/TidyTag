@@ -12,7 +12,7 @@
   // ---------- settings (same file and keys as 1.2) ----------
   const SECTIONS = ['Main', 'Editor', 'View', 'Rename', 'FileToTag', 'RenameMasks', 'FileToTagMasks', 'AddressHistory', 'Favorites',
     'Tracks', 'Cover', 'RenameFolder', 'FolderMasks', 'RenameReplace', 'RenameKeepCase', 'RenameActions', 'SavedRenameMasks',
-    'Player', 'Playlist', 'Players', 'ExtraPlayers', 'Web'];
+    'Player', 'Playlist', 'Players', 'ExtraPlayers', 'Web', 'Analysis'];
   const S = {};
   async function loadSettings() {
     await Promise.all(SECTIONS.map(async (sec) => {
@@ -562,6 +562,11 @@
     state, requireTargets, startWrite, get, save, bool, navigate,
     message: (text) => { state.message = text; updateStatus(); },
     refreshCovers: () => { if (state.folder) showFolderCover(state.folder); showFileCover(); },
+  });
+  // ---------- ReplayGain and BPM/key (phase 7) ----------
+  const analysis = ANALYSIS.actions({
+    state, requireTargets, startWrite, get, save, bool,
+    message: (text) => { state.message = text; updateStatus(); },
   });
   $('#file-cover').addEventListener('contextmenu', (ev) => { // 1.2's CoverPopup
     ev.preventDefault();
@@ -1416,6 +1421,10 @@
     aWords: editWords,
     FActManageActions: manageActions,
     aCoverIn: covers.coverIn,
+    aReplayGain: analysis.replayGain,
+    aRemoveRG: analysis.removeRG,
+    aAnalyze: analysis.analyze,
+    aConvertKeys: analysis.convertKeys,
     aCoverOut: covers.coverOut,
     aCoverAsFolder: covers.coverAsFolder,
     aResizeFiles: covers.resizeFiles,
