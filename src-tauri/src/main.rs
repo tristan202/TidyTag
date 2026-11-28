@@ -1,6 +1,7 @@
 // No console window in release builds
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod analysis;
 mod commands;
 mod edit;
 mod files;
@@ -58,6 +59,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(commands::ScanState::default())
         .manage(commands::WriteState::default())
+        .manage(analysis::AnalysisState::default())
         .manage(files::PlayerHolder::default())
         .manage(files::StartPaths(std::sync::Mutex::new(Some(shell::command_line_paths(&std::env::args_os().collect::<Vec<_>>())))))
         .invoke_handler(tauri::generate_handler![
@@ -122,6 +124,9 @@ fn main() {
             web::web_search,
             web::web_release,
             web::web_cover,
+            analysis::rg_measure_batch,
+            analysis::analyze_batch,
+            analysis::analysis_cancel,
             rename::mask_fields_cmd,
         ])
         .run(tauri::generate_context!())

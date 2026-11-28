@@ -69,6 +69,10 @@
     webSearch: (source, artist, album, title) => invoke('web_search', { source, artist, album, title }),
     webRelease: (source, id) => invoke('web_release', { source, id }),
     webCover: (source, id, groupId, coverUrl) => invoke('web_cover', { source, id, groupId, coverUrl }),
+    // phase 7 (src-tauri/src/analysis.rs); null = cancelled
+    rgMeasureBatch: (paths, groups, batchId) => invoke('rg_measure_batch', { paths, groups, batchId }),
+    analyzeBatch: (paths, opt, batchId) => invoke('analyze_batch', { paths, opt, batchId }),
+    analysisCancel: () => invoke('analysis_cancel'),
     on: (event, fn) => listen(event, (e) => fn(e.payload)),
     window: () => window.__TAURI__.window.getCurrentWindow(),
   };

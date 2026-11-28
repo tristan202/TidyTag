@@ -23,4 +23,5 @@ pub mod tagremove;
 pub mod web;
 pub mod tags;
 pub mod text;
+pub mod workbatch;
 pub mod write;
