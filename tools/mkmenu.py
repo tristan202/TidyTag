@@ -188,7 +188,7 @@ def main():
     # each dialog's own texts too: the same rs name can mean different texts in two units;
     # for the shared rs list a later unit wins, so units added later go first
     unit_rs = {u: unit_texts(open(os.path.join(SRC, u + '.pas'), encoding='utf-8').read())
-               for u in ('weblookupform', 'musicbrainz', 'discogs', 'tooldialogs', 'tracktoolsform', 'tageditform', 'multieditform', 'renamecore',
+               for u in ('exportimportform', 'exportimport', 'weblookupform', 'musicbrainz', 'discogs', 'tooldialogs', 'tracktoolsform', 'tageditform', 'multieditform', 'renamecore',
                          'filenametags', 'renameform', 'filetotagform')}
     for texts in (*unit_rs.values(), unit_texts(text)):
         main_rs.update(texts)
