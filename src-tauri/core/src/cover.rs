@@ -85,7 +85,7 @@ pub const FOLDER_COVER_NAMES: [&str; 6] = ["folder.jpg", "folder.png", "cover.jp
 
 // from: FindFolderCover
 pub fn find_folder_cover(dir: &Path) -> Option<PathBuf> {
-    FOLDER_COVER_NAMES.iter().map(|n| dir.join(n)).find(|p| p.is_file())
+    FOLDER_COVER_NAMES.iter().map(|n| dir.join(n)).find(|p| crate::fsl::exists_file(p))
 }
 
 /// folder.png for PNG pictures, else folder.jpg (ActCoverAsFolder / ActCoverFromTags).

@@ -19,4 +19,5 @@ windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Media_Media
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
+tokio = { version = "1.54.1", features = ["rt"] }
 zip = "9.9.0"

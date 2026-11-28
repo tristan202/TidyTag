@@ -9,7 +9,7 @@ use super::id3_write::write_id3v1;
 use crate::model::{is_true_flag, AudioInfo, TagField};
 use crate::text::{read_at, stream_size};
 use crate::write::WriteOptions;
-use std::fs::OpenOptions;
+use crate::fsl;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -38,7 +38,7 @@ fn header_footer(items_size: usize, count: u32, is_header: bool) -> Vec<u8> {
 // from: WriteApeTags
 pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut s = OpenOptions::new().read(true).write(true).open(path).map_err(io)?;
+    let mut s = fsl::open_rw(path)?;
     let loc = find_ape_tag(&mut s).map_err(io)?;
     let old = if loc.found { parse_items(&mut s, &loc).map_err(io)? } else { Vec::new() };
     let v1 = if loc.has_id3v1 {
@@ -96,6 +96,7 @@ pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), S
     }
     out.extend(&v1);
     s.write_all(&out).map_err(io)?;
+    s.finish()?;
     drop(s);
     if loc.has_id3v1 {
         write_id3v1(path, info, false)?;

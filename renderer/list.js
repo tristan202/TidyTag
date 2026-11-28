@@ -40,7 +40,7 @@
       case 'codec': return tr.codec;
       case 'tagtypes':
         // the readers' errors are 1.2's Danish texts, translated like the rest
-        if (tr.error) return t('Fejl: ') + t(tr.error);
+        if (tr.error) return t('Fejl: ') + I18N.errText(tr.error);
         if (!tr.supported) return t('(ikke understøttet endnu)');
         return tr.tagTypes;
       case 'cover': return tr.hasCover ? t('Ja') : '';

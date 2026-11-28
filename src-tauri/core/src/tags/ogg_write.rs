@@ -9,7 +9,7 @@ use crate::fileio::{copy_range, replace_file_with, temp_file_for};
 use crate::model::AudioInfo;
 use crate::text::{bytes_are, le32, read_at, stream_size};
 use crate::write::WriteOptions;
-use std::fs::File;
+use crate::fsl;
 use std::io::Write;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -49,7 +49,7 @@ struct Page {
 
 /// Reads the page at `*pos`; None at the end of the file.
 // from: ReadPage
-fn read_page(s: &mut File, pos: &mut u64) -> Result<Option<Page>, String> {
+fn read_page(s: &mut fsl::LFile, pos: &mut u64) -> Result<Option<Page>, String> {
     let io = |e: std::io::Error| e.to_string();
     let h = read_at(s, *pos, 27).map_err(io)?;
     if h.is_empty() {
@@ -130,7 +130,7 @@ fn write_packets(dest: &mut impl Write, packets: &[Vec<u8>], serial: u32, first_
 // from: WriteOggTags
 pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut src = File::open(path).map_err(io)?;
+    let mut src = fsl::open_read(path)?;
     let mut pos = 0u64;
     // ---- read the header packets
     let first = match read_page(&mut src, &mut pos)? {
@@ -206,7 +206,7 @@ pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), S
     // ---- write: first page, new header pages, then the rest renumbered
     let temp = temp_file_for(path);
     let result = (|| -> Result<(), String> {
-        let mut dst = std::io::BufWriter::new(File::create(&temp).map_err(io)?);
+        let mut dst = fsl::create(&temp)?;
         dst.write_all(&first.raw).map_err(io)?;
         let new_pages = write_packets(&mut dst, &packets, serial, 1)?;
         let delta = new_pages as i64 - (header_pages - 1) as i64;
@@ -223,11 +223,11 @@ pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), S
                 dst.write_all(&pg.raw).map_err(io)?;
             }
         }
-        dst.flush().map_err(io)
+        dst.finish()
     })();
     drop(src);
     if let Err(e) = result {
-        let _ = std::fs::remove_file(&temp);
+        let _ = fsl::delete(&temp);
         return Err(e);
     }
     replace_file_with(&temp, path)

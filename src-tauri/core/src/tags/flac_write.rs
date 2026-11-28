@@ -9,7 +9,7 @@ use crate::model::{flag_value, image_dimensions, rg_to_r128, AudioInfo, Picture,
 use crate::text::{be24, bytes_are, le32, pascal_trim, read_at, stream_size};
 use crate::write::WriteOptions;
 use base64::Engine;
-use std::fs::{File, OpenOptions};
+use crate::fsl;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -182,7 +182,7 @@ fn write_block(dest: &mut Vec<u8>, block_type: u8, last: bool, data: &[u8]) -> R
 // from: WriteFlacTags
 pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut src = File::open(path).map_err(io)?;
+    let mut src = fsl::open_read(path)?;
     let prefix = parse_id3v2(&mut src).map_err(io)?.1; // keep an ID3v2 prefix as it is
     let h = read_at(&mut src, prefix, 4).map_err(io)?;
     if !bytes_are(&h, 0, "fLaC") {
@@ -247,22 +247,23 @@ pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), S
 
     if meta.len() as i64 == old_meta_len {
         drop(src);
-        let mut dst = OpenOptions::new().write(true).open(path).map_err(io)?;
+        let mut dst = fsl::open_rw(path)?;
         dst.seek(SeekFrom::Start(prefix + 4)).map_err(io)?;
         dst.write_all(&meta).map_err(io)?;
+        dst.finish()?;
     } else {
         let temp = temp_file_for(path);
         let result = (|| -> Result<(), String> {
-            let mut dst = std::io::BufWriter::new(File::create(&temp).map_err(io)?);
+            let mut dst = fsl::create(&temp)?;
             copy_range(&mut src, &mut dst, 0, prefix + 4)?; // ID3v2 prefix + 'fLaC'
             dst.write_all(&meta).map_err(io)?;
             let size = stream_size(&mut src).map_err(io)?;
             copy_range(&mut src, &mut dst, audio_start, size - audio_start)?;
-            dst.flush().map_err(io)
+            dst.finish()
         })();
         drop(src);
         if let Err(e) = result {
-            let _ = std::fs::remove_file(&temp);
+            let _ = fsl::delete(&temp);
             return Err(e);
         }
         replace_file_with(&temp, path)?;

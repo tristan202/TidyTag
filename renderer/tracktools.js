@@ -99,7 +99,7 @@
         busy = false;
         if (msg) {
           const saved = new Set(msg.tracks.map((x) => x.path.toLowerCase()));
-          const failed = new Map(msg.errors.map((e) => [e.file.toLowerCase(), e.error]));
+          const failed = new Map(msg.errors.map((e) => [e.file.toLowerCase(), I18N.errText(e.error)]));
           for (const r of todo) {
             if (saved.has(r.tr.path.toLowerCase())) Object.assign(r, { status: 'rsGemt', now: r.next });
             else if (failed.has(r.tr.fileName.toLowerCase())) Object.assign(r, { status: 'rsFejl', detail: failed.get(r.tr.fileName.toLowerCase()) });

@@ -57,7 +57,10 @@ pub fn settings_erase_section(section: String) -> Result<(), String> {
 // async: drives and folders can be slow (network), so they run off the window's thread
 #[tauri::command]
 pub async fn list_drives() -> Vec<DirEntry> {
-    dirs::list_drives()
+    // the paired phones after the drives, as 1.2's tree
+    let mut v = dirs::list_drives();
+    v.extend(dirs::phone_roots());
+    v
 }
 
 #[tauri::command]
@@ -127,6 +130,8 @@ struct ScanProgress {
 struct ScanDone {
     scan_id: u32,
     count: usize,
+    /// '' or the phone error that stopped the scan (1.2's ErrorText, shown in the status bar)
+    error: String,
 }
 
 /// The cancel flag of the running scan.
@@ -144,7 +149,7 @@ pub fn scan_start(app: AppHandle, state: State<ScanState>, path: String, subfold
         *cur = cancel.clone();
     }
     std::thread::spawn(move || {
-        let count = scan::scan(
+        let (count, error) = scan::scan(
             Path::new(&path),
             subfolders,
             &cancel,
@@ -156,7 +161,7 @@ pub fn scan_start(app: AppHandle, state: State<ScanState>, path: String, subfold
                 let _ = app.emit("scan-progress", ScanProgress { scan_id, done, total });
             },
         );
-        let _ = app.emit("scan-done", ScanDone { scan_id, count });
+        let _ = app.emit("scan-done", ScanDone { scan_id, count, error });
     });
 }
 
@@ -188,8 +193,9 @@ pub async fn read_cover(path: String) -> Option<Cover> {
 #[tauri::command]
 pub async fn folder_cover(dir: String) -> Option<Cover> {
     const NAMES: [&str; 6] = ["folder.jpg", "folder.png", "cover.jpg", "cover.png", "front.jpg", "front.png"];
-    NAMES.iter().map(|n| PathBuf::from(&dir).join(n)).find(|p| p.is_file()).and_then(|p| {
-        let data = std::fs::read(&p).ok()?;
+    // from: FindFolderCover (FileExistsL): phone folders show their cover too
+    NAMES.iter().map(|n| PathBuf::from(&dir).join(n)).find(|p| tidytag_core::fsl::exists_file(p)).and_then(|p| {
+        let data = tidytag_core::fsl::read_all(&p).ok()?;
         let mime = tidytag_core::model::detect_image_mime(&data, "image/jpeg").to_string();
         Some(cover(&mime, &data))
     })

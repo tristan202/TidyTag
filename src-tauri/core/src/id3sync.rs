@@ -7,7 +7,7 @@ use crate::tags::id3::{read_id3v1, read_id3v2};
 use crate::tags::id3_write::write_id3v1;
 use crate::text::{read_at, stream_size};
 use crate::write::{write_audio_tags, WriteOptions};
-use std::fs::{File, OpenOptions};
+use crate::fsl;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -30,7 +30,7 @@ const V1_FIELDS: [TagField; 7] =
 // from: ReadSeparately
 fn read_separately(path: &Path) -> Result<(AudioInfo, AudioInfo, bool), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut s = File::open(path).map_err(io)?;
+    let mut s = fsl::open_read(path)?;
     let (mut v1, mut v2) = (AudioInfo::default(), AudioInfo::default());
     read_id3v2(&mut s, &mut v2).map_err(io)?;
     let has_v1 = read_id3v1(&mut s, &mut v1).map_err(io)?;
@@ -69,16 +69,17 @@ pub fn sync_id3(path: &Path, dir: SyncDirection, existing: SyncExisting, opt: &W
         if changed {
             // the MP3 writer also updates ID3v1 from the same values; this direction must
             // leave ID3v1 as it was
-            let mut s = File::open(path).map_err(io)?;
+            let mut s = fsl::open_read(path)?;
             let size = stream_size(&mut s).map_err(io)?;
             let old_v1 = read_at(&mut s, size.saturating_sub(128), 128).map_err(io)?;
             drop(s);
             let stamp = if opt.keep_timestamp { get_file_stamp(path) } else { None };
             write_audio_tags(&mut full, &WriteOptions { keep_timestamp: false, ..opt.clone() })?;
-            let mut s = OpenOptions::new().read(true).write(true).open(path).map_err(io)?;
+            let mut s = fsl::open_rw(path)?;
             let size = stream_size(&mut s).map_err(io)?;
             s.seek(SeekFrom::Start(size - old_v1.len() as u64)).map_err(io)?;
             s.write_all(&old_v1).map_err(io)?;
+            s.finish()?;
             drop(s);
             if let Some(st) = stamp {
                 set_file_stamp(path, &st);

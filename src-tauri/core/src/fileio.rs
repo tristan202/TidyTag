@@ -1,6 +1,6 @@
 //! Writing helpers from tagutils.pas: temp file + replace, copying audio, file times.
 
-use std::fs::{File, FileTimes};
+use crate::fsl::LFile;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -12,55 +12,32 @@ pub fn temp_file_for(target: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
-/// Replaces `target` by `temp` (same folder), as atomically as Windows allows. On failure the
-/// temporary file is deleted, so the original stays as it was and nothing is left behind.
+/// Replaces `target` by `temp` (same folder), as atomically as Windows allows (on a phone, an
+/// atomic rename). On failure the temporary file is deleted, so the original stays as it was.
 // from: ReplaceFileWith
 pub fn replace_file_with(temp: &Path, target: &Path) -> Result<(), String> {
-    match move_replace(temp, target) {
-        Ok(()) => Ok(()),
-        Err(code) => {
-            let _ = std::fs::remove_file(temp);
-            Err(format!(
-                "Kunne ikke erstatte filen (Windows-fejl {code}): {}",
-                std::io::Error::from_raw_os_error(code as i32)
-            ))
-        }
-    }
-}
-
-#[cfg(windows)]
-fn move_replace(temp: &Path, target: &Path) -> Result<(), u32> {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Foundation::GetLastError;
-    use windows_sys::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH};
-    let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
-    let (a, b) = (wide(temp), wide(target));
-    if unsafe { MoveFileExW(a.as_ptr(), b.as_ptr(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) } != 0 {
-        Ok(())
-    } else {
-        Err(unsafe { GetLastError() })
-    }
-}
-
-#[cfg(not(windows))]
-fn move_replace(temp: &Path, target: &Path) -> Result<(), u32> {
-    std::fs::rename(temp, target).map_err(|e| e.raw_os_error().unwrap_or(0) as u32)
+    crate::fsl::replace_file_with(temp, target)
 }
 
 /// Writes `data` to a temporary file next to `target`, then replaces `target` with it, so a
 /// stop halfway never leaves a cut-off file (folder covers, "Gem som...").
 pub fn write_atomic(target: &Path, data: &[u8]) -> Result<(), String> {
     let temp = temp_file_for(target);
-    if let Err(e) = std::fs::write(&temp, data) {
-        let _ = std::fs::remove_file(&temp);
-        return Err(e.to_string());
+    let r = crate::fsl::create(&temp).and_then(|mut f| f.write_all(data).map_err(|e| e.to_string()).and_then(|_| f.finish()));
+    if let Err(e) = r {
+        let _ = crate::fsl::delete(&temp);
+        return Err(e);
     }
     replace_file_with(&temp, target)
 }
 
 /// Copies `count` bytes from `src` at `from` to `dst`.
 // from: CopyStreamRange
-pub fn copy_range(src: &mut File, dst: &mut impl Write, from: u64, count: u64) -> Result<(), String> {
+pub fn copy_range(src: &mut LFile, dst: &mut LFile, from: u64, count: u64) -> Result<(), String> {
+    // both on one phone: the phone copies, so a rewrite never sends the audio over the network
+    if crate::fsl::copy_on_phone(src, dst, from as i64, count as i64)? {
+        return Ok(());
+    }
     src.seek(SeekFrom::Start(from)).map_err(|e| e.to_string())?;
     let copied = std::io::copy(&mut Read::by_ref(src).take(count), dst).map_err(|e| e.to_string())?;
     if copied != count {
@@ -78,19 +55,12 @@ pub struct FileStamp {
 }
 
 pub fn get_file_stamp(path: &Path) -> Option<FileStamp> {
-    let m = std::fs::metadata(path).ok()?;
-    Some(FileStamp { created: m.created().ok()?, accessed: m.accessed().ok()?, modified: m.modified().ok()? })
+    crate::fsl::get_stamp(path)
 }
 
+/// On a phone only the modified time can be set.
 pub fn set_file_stamp(path: &Path, st: &FileStamp) {
-    let Ok(f) = std::fs::OpenOptions::new().write(true).open(path) else { return };
-    let times = FileTimes::new().set_accessed(st.accessed).set_modified(st.modified);
-    #[cfg(windows)]
-    let times = {
-        use std::os::windows::fs::FileTimesExt;
-        times.set_created(st.created)
-    };
-    let _ = f.set_times(times);
+    crate::fsl::set_stamp(path, st)
 }
 
 #[cfg(test)]
@@ -155,24 +125,32 @@ mod tests {
     }
 }
 
-/// Puts each file in the recycle bin, one call per file so a failure stays with its own file.
+const TELEFONENS_PAPIRKURV: &str = "kan ikke lægges i telefonens papirkurv (kun musik, billeder og video); den er ikke slettet";
+
+/// Puts each file in the recycle bin (phone files in the phone's trash), one call per file so a failure stays with its own file.
 /// Returns how many went; the others are in `errors` as "<name>: <text>".
-// from: RecycleFiles (fileops.pas; phone files come with the phone phase)
+// from: RecycleFiles, TrashPhoneFiles (fileops.pas)
 #[cfg(windows)]
 pub fn recycle_files(files: &[PathBuf], errors: &mut Vec<String>) -> usize {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::{
         SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE, SHFILEOPSTRUCTW,
     };
-    let mut n = 0;
-    for f in files {
+    let phone: Vec<PathBuf> = files.iter().filter(|f| crate::fsl::is_phone_path(f)).cloned().collect();
+    let refused = crate::fsl::trash(&phone);
+    for r in &refused {
+        let name = r.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        errors.push(format!("{name}: {TELEFONENS_PAPIRKURV}"));
+    }
+    let mut n = phone.len() - refused.len();
+    for f in files.iter().filter(|f| !crate::fsl::is_phone_path(f)) {
         let mut from: Vec<u16> = f.as_os_str().encode_wide().collect();
         from.extend([0, 0]);
         let mut op: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
         op.wFunc = FO_DELETE;
         op.pFrom = from.as_ptr();
         op.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI) as u16;
-        let ok = unsafe { SHFileOperationW(&mut op) } == 0 && op.fAnyOperationsAborted == 0 && !f.exists();
+        let ok = unsafe { SHFileOperationW(&mut op) } == 0 && op.fAnyOperationsAborted == 0 && !crate::fsl::exists_file(f);
         if ok {
             n += 1;
         } else {

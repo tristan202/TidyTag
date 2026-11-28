@@ -2,7 +2,6 @@
 
 use crate::model::AudioInfo;
 use crate::tags;
-use std::fs::File;
 use std::io::BufReader;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -33,14 +32,14 @@ pub fn is_audio_file(path: &Path) -> bool {
 pub fn read_audio_info(path: &Path, want_pictures: bool) -> AudioInfo {
     let mut info = AudioInfo::new(path.to_path_buf(), want_pictures);
     // std opens with read/write/delete sharing, like 1.2's fmShareDenyNone
-    let file = match File::open(path) {
+    let file = match crate::fsl::open_read(path) {
         Ok(f) => f,
         Err(e) => {
-            info.error = e.to_string();
+            info.error = e;
             return info;
         }
     };
-    info.file_size = file.metadata().map(|m| m.len()).unwrap_or(0);
+    info.file_size = file.len() as u64;
     let mut s = BufReader::new(file);
     let ext = ext_of(path);
     let result = catch_unwind(AssertUnwindSafe(|| match ext.as_str() {

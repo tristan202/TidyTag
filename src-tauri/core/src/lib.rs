@@ -8,11 +8,13 @@ pub mod dump;
 pub mod export;
 pub mod filename_tags;
 pub mod fileops;
+pub mod fsl;
 pub mod fileio;
 pub mod id3sync;
 pub mod loudness;
 pub mod model;
 pub mod musicanalysis;
+pub mod phone;
 pub mod playlist;
 pub mod read;
 pub mod replaygain;
@@ -26,3 +28,6 @@ pub mod tags;
 pub mod text;
 pub mod workbatch;
 pub mod write;
+
+#[cfg(test)]
+mod phone_tests;

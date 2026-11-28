@@ -19,6 +19,8 @@ pub struct CopyMoveResult {
     pub count: usize,
 }
 
+const IKKE_MELLEM_PC_OG_TELEFON: &str = "kan ikke kopieres eller flyttes mellem pc'en og telefonen";
+
 fn name_of(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -44,7 +46,7 @@ fn copy_or_move_one(src: &Path, target: &Path, do_move: bool) -> bool {
 
 #[cfg(not(windows))]
 fn copy_or_move_one(src: &Path, target: &Path, do_move: bool) -> bool {
-    !target.exists() && if do_move { std::fs::rename(src, target).is_ok() } else { std::fs::copy(src, target).is_ok() }
+    if do_move { !crate::fsl::exists(target) && crate::fsl::rename(src, target).is_ok() } else { crate::fsl::copy_file(src, target).is_ok() }
 }
 
 // from: CopyOrMoveFiles
@@ -56,11 +58,21 @@ pub fn copy_or_move_files(files: &[PathBuf], dir: &Path, do_move: bool) -> CopyM
         if same_file_name(&abs(&target), &abs(f)) {
             continue;
         }
-        if target.exists() {
+        if crate::fsl::is_phone_path(&target) != crate::fsl::is_phone_path(f) {
+            r.errors.push(format!("{}: {IKKE_MELLEM_PC_OG_TELEFON}", name_of(f)));
+            continue;
+        }
+        if crate::fsl::exists_file(&target) {
             r.errors.push(format!("{}: {EXISTS_IN_TARGET}", name_of(f)));
             continue;
         }
-        if copy_or_move_one(f, &target, do_move) {
+        let ok = if crate::fsl::is_phone_path(&target) {
+            crate::fsl::create_dir_all(dir).is_ok()
+                && if do_move { crate::fsl::rename(f, &target).is_ok() } else { crate::fsl::copy_file(f, &target).is_ok() }
+        } else {
+            copy_or_move_one(f, &target, do_move)
+        };
+        if ok {
             r.done[i] = true;
             r.new_names[i] = target;
             r.count += 1;
@@ -74,7 +86,7 @@ pub fn copy_or_move_files(files: &[PathBuf], dir: &Path, do_move: bool) -> CopyM
 /// The folder covers that exist in `dirs`, folder by folder in 1.2's name order.
 // from: ActDeleteFolderCoversExecute
 pub fn folder_cover_files(dirs: &[PathBuf]) -> Vec<PathBuf> {
-    dirs.iter().flat_map(|d| FOLDER_COVER_NAMES.iter().map(move |n| d.join(n))).filter(|p| p.is_file()).collect()
+    dirs.iter().flat_map(|d| FOLDER_COVER_NAMES.iter().map(move |n| d.join(n))).filter(|p| crate::fsl::exists_file(p)).collect()
 }
 
 /// `Err("")` for a name that is empty after cleaning, otherwise 1.2's error text.
@@ -85,7 +97,7 @@ pub fn create_folder(parent: &Path, name: &str) -> Result<PathBuf, String> {
         return Err(String::new());
     }
     let dir = parent.join(&name);
-    if dir.exists() || std::fs::create_dir_all(&dir).is_err() {
+    if crate::fsl::exists(&dir) || crate::fsl::create_dir_all(&dir).is_err() {
         return Err(CANNOT_CREATE.into());
     }
     Ok(dir)
@@ -105,7 +117,7 @@ pub fn plan_ext_change(files: &[PathBuf], kind: usize) -> Vec<PlanItem> {
             continue;
         }
         let new_name = f.with_extension(&to[1..]);
-        let status = if new_name.exists() { RenameStatus::Exists } else { RenameStatus::Ok };
+        let status = if crate::fsl::exists(&new_name) { RenameStatus::Exists } else { RenameStatus::Ok };
         plan.push(PlanItem {
             old_name: f.to_string_lossy().into_owned(),
             new_name: new_name.to_string_lossy().into_owned(),

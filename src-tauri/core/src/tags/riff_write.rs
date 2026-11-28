@@ -10,7 +10,7 @@ use crate::fileio::{copy_range, replace_file_with, temp_file_for};
 use crate::model::AudioInfo;
 use crate::text::{bytes_are, bytes_to_ascii, le32, read_at, stream_size};
 use crate::write::WriteOptions;
-use std::fs::{File, OpenOptions};
+use crate::fsl;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -79,7 +79,7 @@ fn build_info_list(old: &[u8], info: &AudioInfo) -> Result<Option<Vec<u8>>, Stri
 
 /// The ID3 chunk and the RIFF LIST/INFO chunk are the only chunks the writer replaces.
 // from: IsTagChunk
-fn is_tag_chunk(s: &mut File, c: &Chunk) -> Result<bool, String> {
+fn is_tag_chunk(s: &mut fsl::LFile, c: &Chunk) -> Result<bool, String> {
     if is_id3_chunk_id(&c.id) {
         return Ok(true);
     }
@@ -93,7 +93,7 @@ fn is_tag_chunk(s: &mut File, c: &Chunk) -> Result<bool, String> {
 // from: WriteWavAiffTags
 pub fn write(path: &Path, info: &AudioInfo, opt: &WriteOptions) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut s = File::open(path).map_err(io)?;
+    let mut s = fsl::open_read(path)?;
     let cf = read_chunk_file(&mut s)?;
     let mut id3_id = if cf.is_aiff { "ID3 " } else { "id3 " }.to_string();
     let mut old_id3: Option<Vec<u8>> = None;
@@ -140,9 +140,9 @@ pub fn write(path: &Path, info: &AudioInfo, opt: &WriteOptions) -> Result<(), St
     if !in_place {
         let temp = temp_file_for(path);
         let result = (|| -> Result<(), String> {
-            let mut dst = File::create(&temp).map_err(io)?;
+            let mut dst = fsl::create(&temp)?;
             {
-                let mut w = std::io::BufWriter::new(&mut dst);
+                let w = &mut dst; // unbuffered: copy_range needs the file itself (a phone copies on the phone)
                 w.write_all(if cf.is_aiff { b"FORM" } else { b"RIFF" }).map_err(io)?;
                 w.write_all(&size_bytes(0, cf.is_aiff)?).map_err(io)?;
                 w.write_all(cf.form_type.as_bytes()).map_err(io)?;
@@ -152,21 +152,21 @@ pub fn write(path: &Path, info: &AudioInfo, opt: &WriteOptions) -> Result<(), St
                     }
                     w.write_all(c.id.as_bytes()).map_err(io)?;
                     w.write_all(&size_bytes(c.size as u64, cf.is_aiff)?).map_err(io)?;
-                    copy_range(&mut s, &mut w, c.data_pos as u64, c.size as u64)?;
+                    copy_range(&mut s, w, c.data_pos as u64, c.size as u64)?;
                     if c.size % 2 == 1 {
                         w.write_all(&[0]).map_err(io)?;
                     }
                 }
                 w.write_all(&tail).map_err(io)?;
-                w.flush().map_err(io)?;
             }
-            let len = dst.metadata().map_err(io)?.len();
+            let len = dst.len() as u64;
             dst.seek(SeekFrom::Start(4)).map_err(io)?;
-            dst.write_all(&size_bytes(len - 8, cf.is_aiff)?).map_err(io)
+            dst.write_all(&size_bytes(len - 8, cf.is_aiff)?).map_err(io)?;
+            dst.finish()
         })();
         drop(s);
         if let Err(e) = result {
-            let _ = std::fs::remove_file(&temp);
+            let _ = fsl::delete(&temp);
             return Err(e);
         }
         return replace_file_with(&temp, path);
@@ -176,13 +176,14 @@ pub fn write(path: &Path, info: &AudioInfo, opt: &WriteOptions) -> Result<(), St
     if keep_end + tail.len() as i64 - 8 > u32::MAX as i64 {
         return Err(TOO_BIG.into());
     }
-    let mut s = OpenOptions::new().read(true).write(true).open(path).map_err(io)?;
+    let mut s = fsl::open_rw(path)?;
     s.set_len(keep_end as u64).map_err(io)?; // also restores a missing pad byte after the audio
     s.seek(SeekFrom::Start(keep_end as u64)).map_err(io)?;
     s.write_all(&tail).map_err(io)?;
     let len = keep_end as u64 + tail.len() as u64;
     s.seek(SeekFrom::Start(4)).map_err(io)?;
-    s.write_all(&size_bytes(len - 8, cf.is_aiff)?).map_err(io)
+    s.write_all(&size_bytes(len - 8, cf.is_aiff)?).map_err(io)?;
+    s.finish()
 }
 
 #[cfg(test)]

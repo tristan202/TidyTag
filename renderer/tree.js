@@ -37,6 +37,10 @@
 
   async function load(n) {
     if (n.children) return;
+    if (PHONE.isPhonePath(n.path)) {
+      // a phone that does not answer: its error to the status bar, as 1.2's OnPhoneError
+      try { await API.phoneReach(n.path); } catch (e) { window.TREE.onPhoneError?.(e); n.children = []; n.hasChildren = false; return; }
+    }
     const list = await API.listDirs(n.path);
     n.children = list.map((d) => ({ ...d, kind: 'folder', children: null, open: false }));
     n.hasChildren = n.children.length > 0;
@@ -107,7 +111,7 @@
     async reload() {
       const keep = selected?.path;
       const drives = await API.listDrives();
-      roots = drives.map((d) => ({ ...d, kind: 'drive', children: null, open: false }));
+      roots = drives.map((d) => ({ ...d, kind: d.kind || 'drive', children: null, open: false }));
       render();
       if (keep) await reveal(keep);
     },

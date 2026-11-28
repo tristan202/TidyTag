@@ -32,6 +32,9 @@
     return args.length ? format(s, args) : s;
   }
 
+  // Errors from Rust: "<text>|<arg>|..." (a 1.2 text and its arguments)
+  const errText = (e) => { const [s, ...a] = String(e).split('|'); return t(s, ...a); };
+
   // '&Filer' -> 'Filer'; '&&' is a literal &
   const label = (s) => s.replace(/&(&?)/g, (m, amp) => amp);
   const mnemonic = (s) => { const m = /&([^&])/.exec(s.replace(/&&/g, '')); return m ? m[1].toLowerCase() : ''; };
@@ -46,7 +49,7 @@
   }
 
   return {
-    LANGS, t, label, mnemonic, effectiveLanguage,
+    LANGS, t, errText, label, mnemonic, effectiveLanguage,
     get lang() { return lang; },
     setLang(l) { lang = LANGS[l] ? l : 'en'; },
   };
