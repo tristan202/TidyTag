@@ -7,7 +7,7 @@
   "scripts": {
     "start": "tauri dev",
     "dist": "tauri build",
-    "test": "node --test \"renderer/**/*.test.js\""
+    "test": "node --test \"renderer/**/*.test.js\" \"tools/*.test.js\""
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.4"
