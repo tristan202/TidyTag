@@ -2,15 +2,19 @@
 
 pub mod batch;
 pub mod cover;
+pub mod decode;
 pub mod dirs;
 pub mod dump;
 pub mod filename_tags;
 pub mod fileops;
 pub mod fileio;
 pub mod id3sync;
+pub mod loudness;
 pub mod model;
+pub mod musicanalysis;
 pub mod playlist;
 pub mod read;
+pub mod replaygain;
 pub mod rename;
 pub mod scan;
 pub mod scenario;
@@ -19,4 +23,5 @@ pub mod tagremove;
 pub mod web;
 pub mod tags;
 pub mod text;
+pub mod workbatch;
 pub mod write;

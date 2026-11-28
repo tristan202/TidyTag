@@ -219,6 +219,10 @@ design is `docs/superpowers/specs/2026-11-26-tidytag-tauri-design.md`.
   or as folder.jpg, and *Discogs-token...*. The parsers are tested offline on 1.2's own JSON from
   `tools\webtest.lpr`. A live search can be tried by hand with
   `cargo test -p tidytag-core --lib live_musicbrainz_search -- --ignored`.
+- **Phase 7:** *Beregn ReplayGain* (track and album gain, ReplayGain 2.0 at -18 LUFS), *Fjern
+  ReplayGain*, *Find BPM og toneart* and *Skriv toneart om*. Files are decoded through Windows'
+  Media Foundation (WAV and AIFF directly) and measured on several threads, with progress and
+  *Annuller*. The numbers are cross-checked against 1.2 (see *Analysis cross-check* below).
 
 **Layout:**
 - `src-tauri/core/`: the engine, without UI. It holds the tag readers ported from the Pascal units,
@@ -271,6 +275,14 @@ same:
 ```
 powershell -File tools\make-rename-corpus.ps1
 $env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --test golden_rename
+```
+
+**Analysis cross-check.** 1.2's `bin\analysisdump.exe` (from `tools\analysisdump.lpr`) measures every
+corpus file: loudness, track gain and peak, BPM, steadiness and key, plus the album values over
+all files. 2.0 must give the same:
+```
+powershell -File tools\make-analysis-corpus.ps1
+$env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --test golden_analysis
 ```
 
 **Generated files.** `renderer/strings.js` comes from `languages/src/translations.json`, and
