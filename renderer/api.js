@@ -51,6 +51,8 @@
     quickPlaylistName: (track, mask) => invoke('quick_playlist_name', { track, mask }),
     tempPlaylist: (tracks) => invoke('temp_playlist', { tracks }),
     showInExplorer: (path, select) => invoke('show_in_explorer', { path, select }),
+    explorerMenuState: () => invoke('explorer_menu_state'),
+    explorerMenuSet: (on) => invoke('explorer_menu_set', { on }),
     showProperties: (path) => invoke('show_properties', { path }),
     openDefault: (path) => invoke('open_default', { path }),
     runProgram: (exe, arg) => invoke('run_program', { exe, arg }),

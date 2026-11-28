@@ -1563,6 +1563,13 @@
       navigate: (p) => navigate(p),
     }),
     aToken: tokenAction,
+    // phase 10
+    aSettings: () => SETTINGS.show({
+      get, save, players: () => iniList('Players'), playerAvailable, folder: state.folder, subfolders: state.view.subfolders,
+      writeSection: async (sec, rows) => { S[sec.toLowerCase()] = Object.fromEntries(rows.map(([k, v]) => [k.toLowerCase(), v])); await API.settingsWriteSection(sec, rows); },
+      toggleSubfolders: () => ACTIONS.FActSubfolders(), applyViewOptions, refreshMenu: () => MENU.refresh(), setLanguage,
+      open: { genres: editGenres, words: editWords, actions: manageActions, token: tokenAction },
+    }),
   };
   const ENABLED = {
     aUp: () => !!state.folder,
