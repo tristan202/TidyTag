@@ -52,7 +52,7 @@ pub fn update_file_tags(
     match written {
         Ok(r) => r.map_err(|e| (e, false))?,
         Err(_) => {
-            let _ = std::fs::remove_file(crate::fileio::temp_file_for(path));
+            let _ = crate::fsl::delete(&crate::fileio::temp_file_for(path));
             return Err(("internal error while writing the file".into(), false));
         }
     }

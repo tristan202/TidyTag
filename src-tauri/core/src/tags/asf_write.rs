@@ -12,7 +12,7 @@ use crate::fileio::{copy_range, replace_file_with, temp_file_for};
 use crate::model::{detect_image_mime, is_true_flag, AudioInfo, Picture, TagField};
 use crate::text::{le16, le32, le64, pascal_trim, read_at, stream_size, utf16};
 use crate::write::WriteOptions;
-use std::fs::{File, OpenOptions};
+use crate::fsl;
 use std::io::Write;
 use std::path::Path;
 
@@ -224,7 +224,7 @@ fn ext_body(reserved: &[u8], inner: &[u8]) -> Vec<u8> {
 // from: WriteAsfTags
 pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut s = File::open(path).map_err(io)?;
+    let mut s = fsl::open_read(path)?;
     let b = read_at(&mut s, 0, 30).map_err(io)?;
     if b.len() < 30 || !is_guid(&b, 0, GUID_HEADER) {
         return Err("Ikke en WMA/ASF-fil".into());
@@ -350,21 +350,22 @@ pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), S
     if new_header.len() as i64 != header_size {
         let temp = temp_file_for(path);
         let result = (|| -> Result<(), String> {
-            let mut dst = std::io::BufWriter::new(File::create(&temp).map_err(io)?);
+            let mut dst = fsl::create(&temp)?;
             dst.write_all(&new_header).map_err(io)?;
             copy_range(&mut s, &mut dst, header_size as u64, (fsize - header_size) as u64)?;
-            dst.flush().map_err(io)
+            dst.finish()
         })();
         drop(s);
         if let Err(e) = result {
-            let _ = std::fs::remove_file(&temp);
+            let _ = fsl::delete(&temp);
             return Err(e);
         }
         return replace_file_with(&temp, path);
     }
     drop(s);
-    let mut s = OpenOptions::new().write(true).open(path).map_err(io)?;
-    s.write_all(&new_header).map_err(io)
+    let mut s = fsl::open_rw(path)?;
+    s.write_all(&new_header).map_err(io)?;
+    s.finish()
 }
 
 #[cfg(test)]

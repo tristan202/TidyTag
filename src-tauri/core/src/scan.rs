@@ -7,28 +7,30 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const BATCH: usize = 200;
 
+/// phone files whose tag parts are fetched in one request
+// from: PrefetchChunk
+const PREFETCH_CHUNK: usize = 50;
+
 fn sort_key(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
 // from: TScanThread.CollectFiles — a folder's files first (name order), then its subfolders
 fn collect(dir: &Path, subfolders: bool, cancel: &AtomicBool, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(entries) = crate::fsl::list_dir(dir) else { return };
     let mut files = Vec::new();
     let mut dirs = Vec::new();
-    for e in rd.flatten() {
+    for e in entries {
         if cancel.load(Ordering::Relaxed) {
             return;
         }
-        let p = e.path();
-        match e.file_type() {
-            Ok(t) if t.is_dir() => {
-                if subfolders {
-                    dirs.push(p);
-                }
+        let p = dir.join(&e.name);
+        if e.is_dir {
+            if subfolders {
+                dirs.push(p);
             }
-            Ok(_) if is_audio_file(&p) => files.push(p),
-            _ => {}
+        } else if is_audio_file(&p) {
+            files.push(p);
         }
     }
     files.sort_by_key(|p| sort_key(p));
@@ -54,9 +56,13 @@ pub fn scan(
     on_progress(0, total);
     let mut batch = Vec::with_capacity(BATCH);
     let mut done = 0;
-    for f in &files {
+    for (i, f) in files.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             break;
+        }
+        // phone files: the tag parts of the next 50 files in one request
+        if i % PREFETCH_CHUNK == 0 && crate::fsl::is_phone_path(f) {
+            crate::fsl::prefetch_tags(&files[i..(i + PREFETCH_CHUNK).min(files.len())]);
         }
         batch.push(read_audio_info(f, false));
         done += 1;

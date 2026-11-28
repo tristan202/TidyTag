@@ -258,16 +258,20 @@ fn expand_file_name(p: &str) -> String {
 }
 
 fn path_exists(p: &str) -> bool {
-    std::path::Path::new(p).exists()
+    crate::fsl::exists(std::path::Path::new(p))
 }
 
 fn utf16_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
-/// Moves a file or folder without ever replacing an existing target (MoveFileW).
+/// Moves a file or folder without ever replacing an existing target (MoveFileW; on a phone
+/// the app's rename, which refuses an existing target).
 #[cfg(windows)]
 fn move_no_replace(from: &str, to: &str) -> Result<(), String> {
+    if crate::fsl::is_phone_path(std::path::Path::new(from)) || crate::fsl::is_phone_path(std::path::Path::new(to)) {
+        return crate::fsl::rename(std::path::Path::new(from), std::path::Path::new(to));
+    }
     use windows_sys::Win32::Storage::FileSystem::MoveFileW;
     let (a, b) = (utf16(from).into_iter().chain([0]).collect::<Vec<_>>(), utf16(to).into_iter().chain([0]).collect::<Vec<_>>());
     if unsafe { MoveFileW(a.as_ptr(), b.as_ptr()) } != 0 {
@@ -282,7 +286,7 @@ fn move_no_replace(from: &str, to: &str) -> Result<(), String> {
     if path_exists(to) && !same_file_name(from, to) {
         return Err("exists".into());
     }
-    std::fs::rename(from, to).map_err(|e| e.to_string())
+    crate::fsl::rename(std::path::Path::new(from), std::path::Path::new(to))
 }
 
 /// SysErrorMessage(GetLastOSError) without Rust's " (os error N)" suffix.
@@ -765,7 +769,7 @@ pub fn execute_rename(plan: &mut [PlanItem]) -> Vec<LogItem> {
             continue;
         }
         let dir = extract_file_dir(&item.new_name);
-        if !path_exists(&dir) && std::fs::create_dir_all(&dir).is_err() {
+        if !path_exists(&dir) && crate::fsl::create_dir_all(std::path::Path::new(&dir)).is_err() {
             item.status = RenameStatus::Failed;
             item.detail = format!("{KUNNE_IKKE_OPRETTE}{dir}");
             continue;
@@ -792,7 +796,7 @@ pub fn execute_rename(plan: &mut [PlanItem]) -> Vec<LogItem> {
 // from: RemoveEmptyDirs — removes `dir` and its parents while they are empty, stopping at `stop`
 fn remove_empty_dirs(mut dir: String, stop: &str) {
     while !dir.is_empty() && !same_file_name(&dir, stop) && dir.len() > 3 {
-        if std::fs::remove_dir(&dir).is_err() {
+        if crate::fsl::remove_dir(std::path::Path::new(&dir)).is_err() {
             return; // not empty (or in use): leave it
         }
         dir = extract_file_dir(&dir);
@@ -813,7 +817,7 @@ pub fn undo_rename(log: &[LogItem], errors: &mut Vec<String>) -> Vec<LogItem> {
             errors.push(format!("{}{ALLEREDE_EN_FIL}", it.old_name));
             continue;
         }
-        let _ = std::fs::create_dir_all(extract_file_dir(&it.old_name));
+        let _ = crate::fsl::create_dir_all(std::path::Path::new(&extract_file_dir(&it.old_name)));
         match move_no_replace(&it.new_name, &it.old_name) {
             Ok(()) => {
                 done.push(it.clone());

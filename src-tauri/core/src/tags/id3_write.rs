@@ -8,7 +8,7 @@ use crate::fileio::{copy_range, replace_file_with, temp_file_for};
 use crate::model::{is_true_flag, AudioInfo, Picture, TagField as F};
 use crate::text::{bytes_are, id3_genre_index, read_at, stream_size};
 use crate::write::WriteOptions;
-use std::fs::{File, OpenOptions};
+use crate::fsl;
 use std::io::{Cursor, Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -306,7 +306,7 @@ fn put_latin1(b: &mut [u8], p: usize, max_len: usize, text: &str) {
 // from: WriteID3v1
 pub fn write_id3v1(path: &Path, info: &AudioInfo, create_if_missing: bool) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut s = OpenOptions::new().read(true).write(true).open(path).map_err(io)?;
+    let mut s = fsl::open_rw(path)?;
     let size = stream_size(&mut s).map_err(io)?;
     let mut b = if size >= 128 { read_at(&mut s, size - 128, 128).map_err(io)? } else { Vec::new() };
     let exists = b.len() == 128 && bytes_are(&b, 0, "TAG");
@@ -342,13 +342,14 @@ pub fn write_id3v1(path: &Path, info: &AudioInfo, create_if_missing: bool) -> Re
         b[127] = 255;
     }
     s.seek(SeekFrom::Start(new_size - 128)).map_err(io)?;
-    s.write_all(&b).map_err(io)
+    s.write_all(&b).map_err(io)?;
+    s.finish()
 }
 
 // from: WriteMp3Tags
 pub fn write(path: &Path, info: &AudioInfo, opt: &WriteOptions) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut src = File::open(path).map_err(io)?;
+    let mut src = fsl::open_read(path)?;
     let (tag, old_tag_size) = parse_id3v2(&mut src).map_err(io)?;
     let (old_version, frames) = match &tag {
         Some(t) => (t.version, &t.frames[..]),
@@ -365,27 +366,27 @@ pub fn write(path: &Path, info: &AudioInfo, opt: &WriteOptions) -> Result<(), St
         // Fits in the old tag's space: overwrite it in place, the rest is padding.
         drop(src);
         let padding = (old_tag_size - 10 - body.len() as u64) as usize;
-        let mut dst = OpenOptions::new().write(true).open(path).map_err(io)?;
+        let mut dst = fsl::open_rw(path)?;
         let mut out = tag_header(version, (body.len() + padding) as u32);
         out.extend(&body);
         out.resize(out.len() + padding, 0);
         dst.write_all(&out).map_err(io)?;
+        dst.finish()?;
     } else {
         // Too big: write tag + audio to a new file, then swap it in.
         let temp = temp_file_for(path);
         let result = (|| -> Result<(), String> {
-            let mut dst = std::io::BufWriter::new(File::create(&temp).map_err(io)?);
+            let mut dst = fsl::create(&temp)?;
             dst.write_all(&tag_header(version, (body.len() + NEW_TAG_PADDING) as u32)).map_err(io)?;
             dst.write_all(&body).map_err(io)?;
             dst.write_all(&[0u8; NEW_TAG_PADDING]).map_err(io)?;
             let size = stream_size(&mut src).map_err(io)?;
             copy_range(&mut src, &mut dst, old_tag_size, size.saturating_sub(old_tag_size))?;
-            dst.flush().map_err(io)?;
-            Ok(())
+            dst.finish()
         })();
         drop(src);
         if let Err(e) = result {
-            let _ = std::fs::remove_file(&temp);
+            let _ = fsl::delete(&temp);
             return Err(e);
         }
         replace_file_with(&temp, path)?;

@@ -11,35 +11,15 @@ pub struct DirEntry {
     pub has_children: bool,
 }
 
-#[cfg(windows)]
-fn hidden_or_system(m: &std::fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    const HIDDEN: u32 = 0x2;
-    const SYSTEM: u32 = 0x4;
-    m.file_attributes() & (HIDDEN | SYSTEM) != 0
-}
-
-#[cfg(not(windows))]
-fn hidden_or_system(_m: &std::fs::Metadata) -> bool {
-    false
-}
-
-fn visible_dirs(path: &Path) -> impl Iterator<Item = std::fs::DirEntry> {
-    std::fs::read_dir(path).into_iter().flatten().flatten().filter(|e| {
-        e.metadata().map(|m| m.is_dir() && !hidden_or_system(&m)).unwrap_or(false)
-    })
-}
-
 /// Subfolders without hidden and system folders (as 1.2's tree), in name order.
 pub fn list_dirs(path: &Path) -> Vec<DirEntry> {
-    let mut v: Vec<DirEntry> = visible_dirs(path)
-        .map(|e| {
-            let p = e.path();
-            DirEntry {
-                name: e.file_name().to_string_lossy().into_owned(),
-                has_children: visible_dirs(&p).next().is_some(),
-                path: p.to_string_lossy().into_owned(),
-            }
+    // a phone answers one listing per folder, as phonetree.NodeHasChildren
+    let mut v: Vec<DirEntry> = crate::fsl::visible_dirs(path)
+        .into_iter()
+        .map(|p| DirEntry {
+            name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            has_children: !crate::fsl::visible_dirs(&p).is_empty(),
+            path: p.to_string_lossy().into_owned(),
         })
         .collect();
     v.sort_by_key(|d| d.name.to_lowercase());
@@ -74,7 +54,7 @@ pub fn list_drives() -> Vec<DirEntry> {
             let letter = &root[..2];
             DirEntry {
                 name: if label.is_empty() { letter.to_string() } else { format!("{label} ({letter})") },
-                has_children: ok != 0 && visible_dirs(Path::new(&root)).next().is_some(),
+                has_children: ok != 0 && !crate::fsl::visible_dirs(Path::new(&root)).is_empty(),
                 path: root,
             }
         })

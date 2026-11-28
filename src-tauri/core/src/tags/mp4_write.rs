@@ -8,7 +8,7 @@ use crate::fileio::{copy_range, replace_file_with, temp_file_for};
 use crate::model::{is_true_flag, AudioInfo, TagField as F};
 use crate::text::{be32, be64, bytes_are, pascal_trim, raw_utf8, read_at, stream_size};
 use crate::write::WriteOptions;
-use std::fs::{File, OpenOptions};
+use crate::fsl;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -330,7 +330,7 @@ struct Top {
 // from: WriteMp4Tags
 pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut src = File::open(path).map_err(io)?;
+    let mut src = fsl::open_read(path)?;
     let fsize = stream_size(&mut src).map_err(io)? as i64;
     // top-level atom list
     let mut top: Vec<Top> = Vec::new();
@@ -391,12 +391,13 @@ pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), S
             new_moov.resize(new_moov.len() + (new_free - 8) as usize, 0);
         }
         drop(src);
-        let mut dst = OpenOptions::new().write(true).open(path).map_err(io)?;
+        let mut dst = fsl::open_rw(path)?;
         dst.seek(SeekFrom::Start(top[mi].pos as u64)).map_err(io)?;
         dst.write_all(&new_moov).map_err(io)?;
         if last && delta != 0 && new_free < 0 {
             dst.set_len((top[mi].pos + new_moov.len() as i64) as u64).map_err(io)?; // moov was last
         }
+        dst.finish()?;
     } else {
         // Rewrite: moov + fresh free space; shift chunk offsets if the audio moves.
         delta += 8 + NEW_FREE_SPACE;
@@ -411,7 +412,7 @@ pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), S
         new_moov.resize(new_moov.len() + NEW_FREE_SPACE as usize, 0);
         let temp = temp_file_for(path);
         let result = (|| -> Result<(), String> {
-            let mut dst = std::io::BufWriter::new(File::create(&temp).map_err(io)?);
+            let mut dst = fsl::create(&temp)?;
             for (i, t) in top.iter().enumerate() {
                 if i == mi {
                     dst.write_all(&new_moov).map_err(io)?;
@@ -421,11 +422,11 @@ pub fn write(path: &Path, info: &AudioInfo, _opt: &WriteOptions) -> Result<(), S
                     copy_range(&mut src, &mut dst, t.pos as u64, t.size as u64)?;
                 }
             }
-            dst.flush().map_err(io)
+            dst.finish()
         })();
         drop(src);
         if let Err(e) = result {
-            let _ = std::fs::remove_file(&temp);
+            let _ = fsl::delete(&temp);
             return Err(e);
         }
         replace_file_with(&temp, path)?;

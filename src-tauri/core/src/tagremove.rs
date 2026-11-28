@@ -10,7 +10,7 @@ use crate::tags::id3::parse_id3v2;
 use crate::tags::riff::{is_id3_chunk_id, read_chunk_file, Chunk, ChunkFile};
 use crate::text::{bytes_are, read_at, stream_size};
 use crate::write::{can_write_tags, write_audio_tags, WriteOptions};
-use std::fs::File;
+use crate::fsl;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -24,16 +24,15 @@ pub fn removes_whole_tag(path: &Path) -> bool {
     matches!(ext(path).as_str(), "mp3" | "mp2" | "ape" | "wv" | "mpc" | "ofr" | "wav" | "aif" | "aiff" | "aifc")
 }
 
-fn rewrite(path: &Path, src: File, body: impl FnOnce(File, &mut std::io::BufWriter<File>) -> Result<(), String>) -> Result<(), String> {
-    let io = |e: std::io::Error| e.to_string();
+fn rewrite(path: &Path, src: fsl::LFile, body: impl FnOnce(fsl::LFile, &mut fsl::LFile) -> Result<(), String>) -> Result<(), String> {
     let temp = temp_file_for(path);
     let result = (|| {
-        let mut dst = std::io::BufWriter::new(File::create(&temp).map_err(io)?);
+        let mut dst = fsl::create(&temp)?;
         body(src, &mut dst)?;
-        dst.flush().map_err(io)
+        dst.finish()
     })();
     if let Err(e) = result {
-        let _ = std::fs::remove_file(&temp);
+        let _ = fsl::delete(&temp);
         return Err(e);
     }
     replace_file_with(&temp, path)
@@ -43,7 +42,7 @@ fn rewrite(path: &Path, src: File, body: impl FnOnce(File, &mut std::io::BufWrit
 // from: StripEnds
 fn strip_ends(path: &Path) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut s = File::open(path).map_err(io)?;
+    let mut s = fsl::open_read(path)?;
     let start = parse_id3v2(&mut s).map_err(io)?.1 as i64;
     let stop = find_ape_tag(&mut s).map_err(io)?.audio_end;
     let size = stream_size(&mut s).map_err(io)? as i64;
@@ -58,7 +57,7 @@ fn strip_ends(path: &Path) -> Result<(), String> {
 
 /// ID3/LIST-INFO chunks and, for AIFF, the NAME/AUTH/ANNO/(c) text chunks.
 // from: IsRemovedChunk
-fn is_removed_chunk(s: &mut File, cf: &ChunkFile, c: &Chunk) -> Result<bool, String> {
+fn is_removed_chunk(s: &mut fsl::LFile, cf: &ChunkFile, c: &Chunk) -> Result<bool, String> {
     if is_id3_chunk_id(&c.id) {
         return Ok(true);
     }
@@ -74,7 +73,7 @@ fn is_removed_chunk(s: &mut File, cf: &ChunkFile, c: &Chunk) -> Result<bool, Str
 // from: StripChunks
 fn strip_chunks(path: &Path) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut s = File::open(path).map_err(io)?;
+    let mut s = fsl::open_read(path)?;
     let cf = read_chunk_file(&mut s)?;
     let mut removed = Vec::new();
     for c in &cf.chunks {
@@ -85,9 +84,9 @@ fn strip_chunks(path: &Path) -> Result<(), String> {
     }
     let temp = temp_file_for(path);
     let result = (|| -> Result<(), String> {
-        let mut dst = File::create(&temp).map_err(io)?;
+        let mut dst = fsl::create(&temp)?;
         {
-            let mut w = std::io::BufWriter::new(&mut dst);
+            let w = &mut dst; // unbuffered: copy_range needs the file itself (a phone copies on the phone)
             w.write_all(if cf.is_aiff { b"FORM" } else { b"RIFF" }).map_err(io)?;
             w.write_all(&[0; 4]).map_err(io)?;
             w.write_all(cf.form_type.as_bytes()).map_err(io)?;
@@ -98,20 +97,20 @@ fn strip_chunks(path: &Path) -> Result<(), String> {
                 w.write_all(c.id.as_bytes()).map_err(io)?;
                 let size = c.size as u32;
                 w.write_all(&if cf.is_aiff { size.to_be_bytes() } else { size.to_le_bytes() }).map_err(io)?;
-                copy_range(&mut s, &mut w, c.data_pos as u64, c.size as u64)?;
+                copy_range(&mut s, w, c.data_pos as u64, c.size as u64)?;
                 if c.size % 2 == 1 {
                     w.write_all(&[0]).map_err(io)?;
                 }
             }
-            w.flush().map_err(io)?;
         }
-        let len = dst.metadata().map_err(io)?.len() as u32 - 8;
+        let len = dst.len() as u32 - 8;
         dst.seek(SeekFrom::Start(4)).map_err(io)?;
-        dst.write_all(&if cf.is_aiff { len.to_be_bytes() } else { len.to_le_bytes() }).map_err(io)
+        dst.write_all(&if cf.is_aiff { len.to_be_bytes() } else { len.to_le_bytes() }).map_err(io)?;
+        dst.finish()
     })();
     drop(s);
     if let Err(e) = result {
-        let _ = std::fs::remove_file(&temp);
+        let _ = fsl::delete(&temp);
         return Err(e);
     }
     replace_file_with(&temp, path)

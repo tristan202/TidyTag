@@ -365,10 +365,10 @@ impl LFile {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
-    pub fn set_len(&mut self, n: i64) -> io::Result<()> {
+    pub fn set_len(&mut self, n: u64) -> io::Result<()> {
         match self {
-            LFile::Local(f) => f.set_len(n as u64),
-            LFile::Phone(s) => s.set_len(n).map_err(ioerr),
+            LFile::Local(f) => f.set_len(n),
+            LFile::Phone(s) => s.set_len(n as i64).map_err(ioerr),
         }
     }
     /// Sends what is left and puts a shadow copy in place; a writer must call it to see errors.
@@ -411,8 +411,9 @@ impl Seek for LFile {
     }
 }
 
-fn local_err(p: &Path, e: io::Error) -> String {
-    format!("{}: {e}", p.display())
+// the callers' own texts add the file name, as before the layer
+fn local_err(_p: &Path, e: io::Error) -> String {
+    e.to_string()
 }
 
 pub fn open_read(p: &Path) -> Result<LFile, String> {
@@ -447,6 +448,58 @@ pub fn exists_file(p: &Path) -> bool {
         return phone_stat(p).is_some_and(|e| !e.is_dir);
     }
     p.is_file()
+}
+
+/// A file or a folder.
+pub fn exists(p: &Path) -> bool {
+    if is_phone_path(p) {
+        return phone_stat(p).is_some();
+    }
+    p.exists()
+}
+
+/// A copy of `src` (a phone file copies on the phone). Fails if `dst` exists.
+// from: PhoneCopyOrMove (the copy part)
+pub fn copy_file(src: &Path, dst: &Path) -> Result<(), String> {
+    if exists(dst) {
+        return Err("exists".into());
+    }
+    if !is_phone_path(src) && !is_phone_path(dst) {
+        return std::fs::copy(src, dst).map(drop).map_err(|e| local_err(src, e));
+    }
+    let mut s = open_read(src)?;
+    let mut d = create(dst)?;
+    let n = s.len();
+    crate::fileio::copy_range(&mut s, &mut d, 0, n as u64)?;
+    d.finish()
+}
+
+#[cfg(windows)]
+fn hidden_or_system(m: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const HIDDEN: u32 = 0x2;
+    const SYSTEM: u32 = 0x4;
+    m.file_attributes() & (HIDDEN | SYSTEM) != 0
+}
+
+#[cfg(not(windows))]
+fn hidden_or_system(_m: &std::fs::Metadata) -> bool {
+    false
+}
+
+/// Subfolders for the tree: locally without hidden and system folders (as 1.2's tree); on a
+/// phone every folder.
+pub fn visible_dirs(p: &Path) -> Vec<PathBuf> {
+    if is_phone_path(p) {
+        return list_dir(p).unwrap_or_default().into_iter().filter(|e| e.is_dir).map(|e| p.join(e.name)).collect();
+    }
+    std::fs::read_dir(p)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.metadata().map(|m| m.is_dir() && !hidden_or_system(&m)).unwrap_or(false))
+        .map(|e| e.path())
+        .collect()
 }
 
 // from: DirectoryExistsL
@@ -594,16 +647,66 @@ pub fn set_mtime_ms(p: &Path, ms: i64) -> Result<(), String> {
     std::fs::File::options().write(true).open(p).and_then(|f| f.set_modified(t)).map_err(|e| local_err(p, e))
 }
 
-/// fileio::replace_file_with for both kinds: on a phone an atomic rename over the target.
-// from: ReplacePhoneFile
+#[cfg(windows)]
+fn move_replace(temp: &Path, target: &Path) -> Result<(), u32> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH};
+    let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (a, b) = (wide(temp), wide(target));
+    if unsafe { MoveFileExW(a.as_ptr(), b.as_ptr(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) } != 0 {
+        Ok(())
+    } else {
+        Err(unsafe { GetLastError() })
+    }
+}
+
+#[cfg(not(windows))]
+fn move_replace(temp: &Path, target: &Path) -> Result<(), u32> {
+    std::fs::rename(temp, target).map_err(|e| e.raw_os_error().unwrap_or(0) as u32)
+}
+
+/// Replaces `target` by `temp`: locally as atomically as Windows allows (the temporary file is
+/// deleted on failure), on a phone an atomic rename over the target.
+// from: ReplaceFileWith, ReplacePhoneFile
 pub fn replace_file_with(temp: &Path, target: &Path) -> Result<(), String> {
     if !is_phone_path(target) {
-        return crate::fileio::replace_file_with(temp, target);
+        return move_replace(temp, target).map_err(|code| {
+            let _ = std::fs::remove_file(temp);
+            format!("Kunne ikke erstatte filen (Windows-fejl {code}): {}", std::io::Error::from_raw_os_error(code as i32))
+        });
     }
     let ph = phone_for_path(target)?;
     ph.rename(&rel_of(temp), &rel_of(target), true)?;
     forget_peek(target);
     Ok(())
+}
+
+/// Creation, access and write time; on a phone all three are its modified time.
+pub fn get_stamp(p: &Path) -> Option<crate::fileio::FileStamp> {
+    if is_phone_path(p) {
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_millis(mtime_ms(p)?.max(0) as u64);
+        return Some(crate::fileio::FileStamp { created: t, accessed: t, modified: t });
+    }
+    let m = std::fs::metadata(p).ok()?;
+    Some(crate::fileio::FileStamp { created: m.created().ok()?, accessed: m.accessed().ok()?, modified: m.modified().ok()? })
+}
+
+pub fn set_stamp(p: &Path, st: &crate::fileio::FileStamp) {
+    if is_phone_path(p) {
+        if let Ok(d) = st.modified.duration_since(std::time::UNIX_EPOCH) {
+            let _ = set_mtime_ms(p, d.as_millis() as i64);
+        }
+        return;
+    }
+    let Ok(f) = std::fs::OpenOptions::new().write(true).open(p) else { return };
+    let times = std::fs::FileTimes::new().set_accessed(st.accessed).set_modified(st.modified);
+    #[cfg(windows)]
+    let times = {
+        use std::os::windows::fs::FileTimesExt;
+        times.set_created(st.created)
+    };
+    let _ = f.set_times(times);
 }
 
 /// Lets the phone copy a range when both files are on one phone; false otherwise.
