@@ -191,8 +191,9 @@ pub async fn read_cover(path: String) -> Option<Cover> {
 #[tauri::command]
 pub async fn folder_cover(dir: String) -> Option<Cover> {
     const NAMES: [&str; 6] = ["folder.jpg", "folder.png", "cover.jpg", "cover.png", "front.jpg", "front.png"];
-    NAMES.iter().map(|n| PathBuf::from(&dir).join(n)).find(|p| p.is_file()).and_then(|p| {
-        let data = std::fs::read(&p).ok()?;
+    // from: FindFolderCover (FileExistsL): phone folders show their cover too
+    NAMES.iter().map(|n| PathBuf::from(&dir).join(n)).find(|p| tidytag_core::fsl::exists_file(p)).and_then(|p| {
+        let data = tidytag_core::fsl::read_all(&p).ok()?;
         let mime = tidytag_core::model::detect_image_mime(&data, "image/jpeg").to_string();
         Some(cover(&mime, &data))
     })

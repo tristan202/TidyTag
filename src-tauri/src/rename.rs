@@ -167,15 +167,20 @@ pub async fn undo_rename_cmd(state: State<'_, WriteState>, log: Vec<LogItem>) ->
 }
 
 /// ApplyRenameLog's mapping: a path moves only when its new place exists.
+/// Off the window's thread: on a phone each check is a request.
 #[tauri::command]
-pub fn map_paths(paths: Vec<String>, log: Vec<LogItem>, reverse: bool) -> Vec<String> {
-    paths
-        .into_iter()
-        .map(|p| {
-            let m = map_renamed_path(&p, &log, reverse);
-            if m != p && std::path::Path::new(&m).exists() { m } else { p }
-        })
-        .collect()
+pub async fn map_paths(paths: Vec<String>, log: Vec<LogItem>, reverse: bool) -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .map(|p| {
+                let m = map_renamed_path(&p, &log, reverse);
+                if m != p && tidytag_core::fsl::exists(std::path::Path::new(&m)) { m } else { p }
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 #[tauri::command]

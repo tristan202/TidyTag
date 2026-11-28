@@ -502,6 +502,14 @@ pub fn visible_dirs(p: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The whole file (a cover, a picture, a text file) from the PC or a phone.
+pub fn read_all(p: &Path) -> Result<Vec<u8>, String> {
+    let mut f = open_read(p)?;
+    let mut out = Vec::with_capacity(f.len().max(0) as usize);
+    f.read_to_end(&mut out).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
 // from: DirectoryExistsL
 pub fn exists_dir(p: &Path) -> bool {
     if is_phone_path(p) {

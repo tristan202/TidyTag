@@ -102,7 +102,7 @@ pub fn cover_to_tags_batch(app: AppHandle, state: State<WriteState>, paths: Vec<
             .unwrap_or_else(|e| e.into_inner()) // a caught panic must not stop the other files
             .entry(dir.clone())
             .or_insert_with(|| {
-                find_folder_cover(&dir).and_then(|f| std::fs::read(f).ok()).filter(|d| !detect_image_mime(d, "").is_empty())
+                find_folder_cover(&dir).and_then(|f| tidytag_core::fsl::read_all(&f).ok()).filter(|d| !detect_image_mime(d, "").is_empty())
             })
             .clone();
         match data {
@@ -153,7 +153,7 @@ pub async fn cover_as_folder(path: String, replace: bool) -> Result<AsFolder, St
     let pic = main_picture(&info).ok_or("no picture")?;
     let target = folder_cover_target(Path::new(&path).parent().unwrap_or(Path::new("")), &pic.mime);
     let shown = target.to_string_lossy().into_owned();
-    if target.exists() && !replace {
+    if tidytag_core::fsl::exists(&target) && !replace {
         return Ok(AsFolder { target: shown, written: false });
     }
     write_atomic(&target, &pic.data)?;
@@ -204,7 +204,7 @@ pub async fn resize_folder_covers(dirs: Vec<String>, opt: CoverResize) -> Folder
     for d in &dirs {
         let Some(path) = find_folder_cover(Path::new(d)) else { continue };
         let result = (|| -> Result<bool, String> {
-            let Some((data, mime)) = resize_cover(&std::fs::read(&path).map_err(|e| e.to_string())?, &opt) else {
+            let Some((data, mime)) = resize_cover(&tidytag_core::fsl::read_all(&path)?, &opt) else {
                 return Ok(false);
             };
             let png = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"));
@@ -227,20 +227,28 @@ pub async fn resize_folder_covers(dirs: Vec<String>, opt: CoverResize) -> Folder
 /// "dir", "file" or "none": a dropped folder opens it; an existing folder.jpg is asked about.
 #[tauri::command]
 pub async fn path_kind(path: String) -> &'static str {
-    match std::fs::metadata(&path) {
-        Ok(m) if m.is_dir() => "dir",
-        Ok(_) => "file",
-        Err(_) => "none",
-    }
+    // phone paths through the layer (FileExistsL/DirectoryExistsL), off the window's thread
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = Path::new(&path);
+        if tidytag_core::fsl::exists_dir(p) {
+            "dir"
+        } else if tidytag_core::fsl::exists_file(p) {
+            "file"
+        } else {
+            "none"
+        }
+    })
+    .await
+    .unwrap_or("none")
 }
 
 /// A JPEG/PNG picture file of at most 16 MB. Errors: "notImage" or "tooLarge".
 fn read_image(path: &Path) -> Result<Cover, String> {
-    let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    let len = tidytag_core::fsl::open_read(path)?.len() as u64;
     if len > MAX_IMAGE {
         return Err("tooLarge".into());
     }
-    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    let data = tidytag_core::fsl::read_all(path)?;
     match detect_image_mime(&data, "") {
         m @ ("image/jpeg" | "image/png") => Ok(cover(m, &data)),
         _ => Err("notImage".into()),
@@ -255,7 +263,7 @@ pub async fn read_image_file(path: String) -> Result<Cover, String> {
 /// A text file (lyrics): UTF-8 with or without BOM.
 #[tauri::command]
 pub async fn read_text_file(path: String) -> Result<String, String> {
-    let data = std::fs::read(&path).map_err(|e| e.to_string())?;
+    let data = tidytag_core::fsl::read_all(Path::new(&path))?;
     let body = data.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&data);
     // shortcut: non-UTF-8 bytes become U+FFFD, as Lazarus's LoadFromFile also assumes UTF-8
     Ok(String::from_utf8_lossy(body).into_owned())

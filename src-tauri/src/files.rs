@@ -32,7 +32,7 @@ fn recycle(paths: &[String]) -> Recycled {
     let files: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
     let mut errors = Vec::new();
     let gone = recycle_files(&files, &mut errors);
-    Recycled { gone, errors, exists: files.iter().map(|f| f.exists()).collect() }
+    Recycled { gone, errors, exists: files.iter().map(|f| tidytag_core::fsl::exists_file(f)).collect() }
 }
 
 fn copy_move(paths: &[String], dir: &Path, do_move: bool) -> CopyMoveResult {
