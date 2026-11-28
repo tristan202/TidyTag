@@ -80,7 +80,6 @@ fn parse(b: &[u8]) -> Result<Value, String> {
 
 struct Inner {
     info: PhoneInfo,
-    client: reqwest::blocking::Client,
     down_until: Option<Instant>,
     last_probe: Instant,
 }
@@ -93,36 +92,59 @@ pub struct Phone {
     sent: AtomicI64,
 }
 
-/// 15 s plus 1 s per 64 KB moved: reqwest's blocking timeout is a deadline for the whole
-/// request, where 1.2's WinInet timeouts were per operation (a big peek on slow Wi-Fi).
-fn timeout_for(bytes: usize) -> Duration {
-    TIMEOUT + Duration::from_secs((bytes / 65536) as u64)
-}
-
-/// The bytes a request moves besides its body: a read's length, a peek's heads and tails
-/// (base64, so 4/3).
-fn expected_bytes(path: &str, query: &[(&str, String)], body: &[u8]) -> usize {
-    match path {
-        "/v1/read" => query.iter().find(|(k, _)| *k == "len").and_then(|(_, v)| v.parse().ok()).unwrap_or(0),
-        "/v1/peek" => serde_json::from_slice::<Value>(body)
-            .map(|j| {
-                let n = j["paths"].as_array().map_or(0, |a| a.len());
-                n * (j["head"].as_u64().unwrap_or(0) + j["tail"].as_u64().unwrap_or(0)) as usize * 4 / 3
-            })
-            .unwrap_or(0),
-        _ => 0,
+/// One HTTP/1.1 request on its own connection (Connection: close), with 15 s timeouts per
+/// connect, read and write, as 1.2's WinInet options. Plain std::net: no runtime, so it works
+/// from the app's async commands too (reqwest's blocking client panicked there), and nothing
+/// ever goes through a proxy.
+fn http(host: &str, port: u16, head: &str, body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::{TcpStream, ToSocketAddrs};
+    let kind = |e: &std::io::Error| match e.kind() {
+        std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => "timeout",
+        std::io::ErrorKind::ConnectionRefused => "connect",
+        _ => "http",
+    };
+    let down = |e: std::io::Error| format!("{SVARER_IKKE}|{}", kind(&e));
+    let addr = (host, port).to_socket_addrs().map_err(down)?.next().ok_or_else(|| format!("{SVARER_IKKE}|connect"))?;
+    let mut tcp = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(down)?;
+    tcp.set_read_timeout(Some(TIMEOUT)).map_err(down)?;
+    tcp.set_write_timeout(Some(TIMEOUT)).map_err(down)?;
+    tcp.write_all(head.as_bytes()).map_err(down)?;
+    tcp.write_all(body).map_err(down)?;
+    let mut r = BufReader::new(tcp);
+    let mut line = String::new();
+    r.read_line(&mut line).map_err(down)?;
+    // "HTTP/1.1 200 OK"
+    let status: u16 = line.split_whitespace().nth(1).and_then(|c| c.parse().ok()).ok_or_else(|| format!("{SVARER_IKKE}|http"))?;
+    let mut len: Option<usize> = None;
+    loop {
+        line.clear();
+        if r.read_line(&mut line).map_err(down)? == 0 || line.trim().is_empty() {
+            break;
+        }
+        if let Some((k, v)) = line.split_once(':') {
+            if k.trim().eq_ignore_ascii_case("content-length") {
+                len = v.trim().parse().ok();
+            }
+        }
     }
-}
-
-fn http_client() -> reqwest::blocking::Client {
-    // direct: a proxy must never see local traffic
-    reqwest::blocking::Client::builder().no_proxy().connect_timeout(TIMEOUT).timeout(TIMEOUT).build().expect("http client")
+    let mut out = Vec::new();
+    match len {
+        Some(n) => {
+            out.resize(n, 0);
+            r.read_exact(&mut out).map_err(down)?;
+        }
+        None => {
+            r.read_to_end(&mut out).map_err(down)?;
+        }
+    }
+    Ok((status, out))
 }
 
 impl Phone {
     pub fn new(info: PhoneInfo, token: &str) -> Phone {
         Phone {
-            inner: Mutex::new(Inner { info, client: http_client(), down_until: None, last_probe: Instant::now() }),
+            inner: Mutex::new(Inner { info, down_until: None, last_probe: Instant::now() }),
             token: token.into(),
             sent: AtomicI64::new(0),
         }
@@ -139,21 +161,16 @@ impl Phone {
 
     // from: TPhone.Send
     fn send(&self, inner: &Inner, method: &str, path: &str, query: &[(&str, String)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
-        let mut url = format!("http://{}:{}{path}", inner.info.host, inner.info.port);
+        let mut target = path.to_string();
         for (i, (k, v)) in query.iter().enumerate() {
-            url += &format!("{}{k}={}", if i == 0 { '?' } else { '&' }, url_encode(v));
+            target += &format!("{}{k}={}", if i == 0 { '?' } else { '&' }, url_encode(v));
         }
-        let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
-        let mut req = inner.client.request(method, url).timeout(timeout_for(body.len() + expected_bytes(path, query, body)));
-        req = if self.token.is_empty() { req.header("Content-Type", "application/json") } else { req.header("X-TidyTag-Token", &self.token) };
-        if !body.is_empty() {
-            req = req.body(body.to_vec());
-        }
-        let down = |e: reqwest::Error| format!("{SVARER_IKKE}|{}", if e.is_timeout() { "timeout" } else if e.is_connect() { "connect" } else { "http" });
-        let resp = req.send().map_err(down)?;
+        let (host, port) = (&inner.info.host, inner.info.port);
+        let auth = if self.token.is_empty() { "Content-Type: application/json".to_string() } else { format!("X-TidyTag-Token: {}", self.token) };
+        let head = format!("{method} {target} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n{auth}\r\nContent-Length: {}\r\n\r\n", body.len());
+        let r = http(host, port, &head, body)?;
         self.sent.fetch_add(body.len() as i64, Ordering::SeqCst);
-        let status = resp.status().as_u16();
-        Ok((status, resp.bytes().map_err(down)?.to_vec()))
+        Ok(r)
     }
 
     /// While a phone is down, a short broadcast every 2 s tells whether its app is back.
@@ -396,13 +413,17 @@ mod tests {
         Some((server, info, work))
     }
 
-    /// reqwest's blocking timeout is a total deadline; 1.2's WinInet ones were per operation, so
-    /// a big read or peek on slow Wi-Fi gets time for its bytes
+    /// The app's async commands call the layer directly: the client must work (and be dropped)
+    /// inside an async runtime. reqwest's blocking client panicked there ("Cannot drop a
+    /// runtime in a context where blocking is not allowed").
     #[test]
-    fn timeout_grows_with_the_bytes() {
-        assert_eq!(timeout_for(0), Duration::from_secs(15));
-        assert_eq!(timeout_for(65536), Duration::from_secs(16));
-        assert!(timeout_for(50 * (65536 + 8192) * 4 / 3) >= Duration::from_secs(15 + 70), "a 50-file peek");
+    fn usable_inside_an_async_runtime() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let p = Phone::new(PhoneInfo { id: "x".into(), name: "x".into(), host: "127.0.0.1".into(), port: 9 }, "t");
+            assert!(p.stat("").is_err(), "nothing listens on port 9");
+            drop(p);
+        });
     }
 
     #[test]
