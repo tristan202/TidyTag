@@ -22,7 +22,26 @@
   // from: LoadSettings
   const startFolder = (p) => (isPhonePath(p) ? '' : p || '');
 
-  return { PREFIX, isPhonePath, caption, errText, startFolder };
+  // ---------- the USB copy method (phonesync.pas) ----------
+
+  /** The caption while a working copy is open: the phone's folder, not the local path. */
+  // from: UpdateCaption
+  const mirrorCaption = (title, root, folder, t) => 'TidyTag - ' + t('Telefon') + ': ' + title + folder.slice(root.length);
+
+  /** 'sync' when the timer may send: a working copy is open, no files are being read and no
+   *  dialog (which may be writing) is open. */
+  // from: TimerPhoneTimer
+  const syncPlan = ({ hasMirror, scanning, modalOpen }) => (hasMirror && !scanning && !modalOpen ? 'sync' : 'wait');
+
+  /** null, or the question to ask before closing when changes could not be sent. */
+  // from: FormCloseQuery
+  function closeSync(result, t) {
+    if (!result || !result.errors.length) return null;
+    return t('Nogle ændringer kunne ikke sendes til telefonen:\n%s\nDe ligger stadig i arbejdskopien og sendes, næste gang mappen åbnes fra telefonen. Luk alligevel?',
+      result.errors.map((e) => errText(e, t)).join('\n'));
+  }
+
+  return { PREFIX, isPhonePath, caption, errText, startFolder, mirrorCaption, syncPlan, closeSync };
 });
 
 (function () {
@@ -80,5 +99,27 @@
     }
   }
 
+  /** host: { navigate(path), message(text) }. */
+  // from: ActPhoneOpenExecute
+  async function openUsb(host) {
+    const picked = await API.phoneOpenFolder(t(RS.rsVaelgTelefonmappe));
+    if (!picked) return;
+    if (picked.picked) return host.navigate(picked.picked); // an ordinary folder needs no working copy
+    host.message(t(RS.rsHenterFraTelefon));
+    document.body.style.cursor = 'wait';
+    let local;
+    try {
+      local = await API.phoneDownload(picked.key, picked.title);
+    } catch (e) {
+      host.message('');
+      return DIALOG.info(window.PHONE.errText(e, t), t(RS.rsTelefon));
+    } finally {
+      document.body.style.cursor = '';
+    }
+    host.message('');
+    return host.navigate(local);
+  }
+
   window.PHONE.addPhone = addPhone;
+  window.PHONE.openUsb = openUsb;
 })();

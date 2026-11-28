@@ -43,6 +43,7 @@
     sel: new Set(), focus: -1, anchor: -1,
     view: { tools: true, folders: true, address: true, filter: true, subfolders: false },
     history: [], favorites: [],
+    mirror: null, // the open USB working copy: { root, title } (1.2's FPhone)
   };
   const widths = COLS.map((c) => c.width);
   const ROW = 24;
@@ -103,6 +104,32 @@
     return true;
   }
   const pcOnly = (fn, title) => (...a) => (phoneOnly(title) ? undefined : fn(...a));
+  // from: UpdateCaption
+  function updateCaption() {
+    API.window().setTitle(state.mirror ? PHONE.mirrorCaption(state.mirror.title, state.mirror.root, state.folder, t) : PHONE.caption(state.folder, t));
+  }
+  // from: PhoneSyncNow — what the working copy sends; the timer, leaving and closing call it
+  let mirrorBusy = false;
+  async function mirrorSync(force) {
+    if (!state.mirror || mirrorBusy) return null;
+    mirrorBusy = true;
+    let r;
+    try { r = await API.mirrorSync(force); } catch (e) { r = { sent: 0, errors: [String(e)] }; } finally { mirrorBusy = false; }
+    if (r.sent > 0) {
+      state.message = t(RS.rsSendtTilTelefon, r.sent);
+      updateStatus();
+      updateCaption(); // the picked folder may have a new name now
+    }
+    if (r.errors.length) {
+      state.message = t(RS.rsTelefonFejl, PHONE.errText(r.errors[0], t));
+      updateStatus();
+    }
+    return r;
+  }
+  // from: TimerPhoneTimer (every 2 s)
+  setInterval(() => {
+    if (PHONE.syncPlan({ hasMirror: !!state.mirror, scanning: state.scanning, modalOpen: !!document.querySelector('.modal-back') }) === 'sync') mirrorSync(false);
+  }, 2000);
 
   async function navigate(path, { fromTree = false } = {}) {
     if (!path) return;
@@ -112,6 +139,8 @@
     state.folder = path;
     $('#address').value = path;
     API.window().setTitle(PHONE.caption(path, t));
+    // leaving a working copy sends what is left; entering one loads it (ScanFolder)
+    API.mirrorEnter(path).then((m) => { state.mirror = m; updateCaption(); }).catch(() => {});
     save('Main', 'LastFolder', path);
     // address history: newest first, at most 20 (1.2 reads Dir0..Dir19)
     state.history = [path, ...state.history.filter((p) => norm(p) !== norm(path))].slice(0, 20);
@@ -196,6 +225,10 @@
   for (const k of ['saveTag', 'coverFromTags', 'coverAsFolder', 'resizeFolderCovers', 'writeFile', 'executeRename',
     'undoRename', 'renameOne', 'recycle', 'copyMove', 'savePlaylist']) API[k] = counted(API[k]);
   API.window().onCloseRequested(async (ev) => { // Tauri waits for this before it closes
+    if (state.mirror) {
+      const text = PHONE.closeSync(await mirrorSync(true), t);
+      if (text && !(await DIALOG.confirm(t(RS.rsTelefon), text))) { ev.preventDefault(); return; }
+    }
     const action = SAVE.closeAction(state, TAGEDITOR.isOpen());
     if (action === 'wait') {
       ev.preventDefault();
@@ -638,12 +671,13 @@
 
   // from: ApplyRenameLog — the list, the open folder, the address bar and the tree follow
   async function applyRenameLog(log, reverse) {
+    if (state.mirror) API.mirrorRenamed(log, reverse).catch(() => {}); // from: PhoneRenamed
     const mapped = await API.mapPaths([...state.all.map((tr) => tr.path), state.folder], log, reverse);
     const before = state.folder;
     RENAMETOOLS.applyLog(state, mapped.slice(0, -1), mapped[mapped.length - 1]);
     if (state.folder !== before) {
       $('#address').value = state.folder;
-      API.window().setTitle(PHONE.caption(state.folder, t));
+      updateCaption();
       save('Main', 'LastFolder', state.folder);
     }
     await TREE.reload();
@@ -1498,6 +1532,7 @@
     aWeb: webLookup,
     aExport: exportImport,
     // phase 9a
+    aPhone: () => PHONE.openUsb({ navigate: (p) => navigate(p), message: (m) => { state.message = m; updateStatus(); } }),
     aAddPhone: () => PHONE.addPhone({
       stopScan: () => { if (state.scanning) API.scanCancel(); },
       reloadTree: () => TREE.reload(),
