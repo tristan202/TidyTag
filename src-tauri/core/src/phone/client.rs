@@ -307,7 +307,29 @@ impl Phone {
     }
 }
 
-/// Broadcasts TIDYTAG? (and asks the loopback address, for the desktop test server).
+/// The other addresses of the PC's /24 net, for routers that do not pass broadcasts between
+/// Wi-Fi devices (1.2 found no phone there). Private nets only; none for link-local.
+// shortcut: assumes a /24 net (home routers); read the adapter's mask if larger nets matter
+fn sweep_targets(local: std::net::Ipv4Addr) -> Vec<std::net::Ipv4Addr> {
+    if !local.is_private() {
+        return Vec::new();
+    }
+    let [a, b, c, own] = local.octets();
+    (1..=254u8).filter(|&d| d != own).map(|d| std::net::Ipv4Addr::new(a, b, c, d)).collect()
+}
+
+/// The PC's address on the route out (no packet is sent by connecting a UDP socket).
+fn local_ipv4() -> Option<std::net::Ipv4Addr> {
+    let s = UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("192.0.2.1:9").ok()?;
+    match s.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(v) => Some(v),
+        _ => None,
+    }
+}
+
+/// Broadcasts TIDYTAG? (and asks the loopback address, for the desktop test server, and each
+/// address of the local net, where broadcasts are not passed on).
 /// `port` 0 = the discovery port (47101).
 // from: DiscoverPhones
 pub fn discover(timeout_ms: u64, port: u16) -> Vec<PhoneInfo> {
@@ -318,6 +340,9 @@ pub fn discover(timeout_ms: u64, port: u16) -> Vec<PhoneInfo> {
     let _ = s.set_read_timeout(Some(Duration::from_millis(200)));
     let _ = s.send_to(b"TIDYTAG?", ("255.255.255.255", port));
     let _ = s.send_to(b"TIDYTAG?", ("127.0.0.1", port));
+    for ip in local_ipv4().map(sweep_targets).unwrap_or_default() {
+        let _ = s.send_to(b"TIDYTAG?", (ip, port));
+    }
     let t = Instant::now();
     let mut buf = [0u8; 1024];
     while t.elapsed() < Duration::from_millis(timeout_ms) {
@@ -424,6 +449,19 @@ mod tests {
             assert!(p.stat("").is_err(), "nothing listens on port 9");
             drop(p);
         });
+    }
+
+    /// Routers that do not pass broadcasts between Wi-Fi devices: every other address of the
+    /// PC's /24 net is asked directly too.
+    #[test]
+    fn sweep_covers_the_local_net() {
+        let t = sweep_targets(std::net::Ipv4Addr::new(192, 168, 1, 23));
+        assert_eq!(t.len(), 253);
+        assert!(t.contains(&std::net::Ipv4Addr::new(192, 168, 1, 2)));
+        assert!(!t.contains(&std::net::Ipv4Addr::new(192, 168, 1, 23)), "not the PC itself");
+        assert!(!t.contains(&std::net::Ipv4Addr::new(192, 168, 1, 0)) && !t.contains(&std::net::Ipv4Addr::new(192, 168, 1, 255)));
+        assert!(sweep_targets(std::net::Ipv4Addr::new(169, 254, 83, 107)).is_empty(), "no sweep on link-local");
+        assert!(sweep_targets(std::net::Ipv4Addr::new(8, 8, 8, 8)).is_empty(), "only private nets");
     }
 
     #[test]
