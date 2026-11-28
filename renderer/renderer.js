@@ -90,11 +90,28 @@
   }
 
   // ---------- navigation and scanning ----------
+  // ---------- phones (phase 9a) ----------
+  // from: PhoneTreeError
+  function phoneError(e) {
+    state.message = PHONE.errText(e, t);
+    updateStatus();
+  }
+  /** 1.2's IsPhonePath(FFolder) guards: true (and the message) when the open folder is a phone. */
+  function phoneOnly(title = 'TidyTag') {
+    if (!PHONE.isPhonePath(state.folder)) return false;
+    DIALOG.info(t(RS.rsKunPaaPc), title);
+    return true;
+  }
+  const pcOnly = (fn, title) => (...a) => (phoneOnly(title) ? undefined : fn(...a));
+
   async function navigate(path, { fromTree = false } = {}) {
     if (!path) return;
+    if (PHONE.isPhonePath(path)) {
+      try { await API.phoneReach(path); } catch (e) { phoneError(e); return; }
+    }
     state.folder = path;
     $('#address').value = path;
-    API.window().setTitle('TidyTag - ' + path);
+    API.window().setTitle(PHONE.caption(path, t));
     save('Main', 'LastFolder', path);
     // address history: newest first, at most 20 (1.2 reads Dir0..Dir19)
     state.history = [path, ...state.history.filter((p) => norm(p) !== norm(path))].slice(0, 20);
@@ -211,7 +228,7 @@
     writeWaiter = writeProgress = null;
     waiter?.(msg);
     if (msg.errors.length && !writeQuiet) {
-      DIALOG.info(msg.errors.map((e) => `${e.file}: ${t(e.error)}`).join('\n'), t(RS.rsNogleFilerBlevIkkeGemt));
+      DIALOG.info(msg.errors.map((e) => `${e.file}: ${PHONE.errText(e.error, t)}`).join('\n'), t(RS.rsNogleFilerBlevIkkeGemt));
     }
   });
 
@@ -626,7 +643,7 @@
     RENAMETOOLS.applyLog(state, mapped.slice(0, -1), mapped[mapped.length - 1]);
     if (state.folder !== before) {
       $('#address').value = state.folder;
-      API.window().setTitle('TidyTag - ' + state.folder);
+      API.window().setTitle(PHONE.caption(state.folder, t));
       save('Main', 'LastFolder', state.folder);
     }
     await TREE.reload();
@@ -660,7 +677,7 @@
     state.message = t(RS.rsDFilerOmdoebtDFejl, r.log.length, failed.length);
     updateStatus();
     if (failed.length) {
-      DIALOG.info(failed.map((x) => `${x.oldName.replace(/^.*[\\/]/, '')}: ${t(x.detail)}`).join('\n'), t(RS.rsNogleFilerBlevIkkeOmdoebt));
+      DIALOG.info(failed.map((x) => `${x.oldName.replace(/^.*[\\/]/, '')}: ${PHONE.errText(x.detail, t)}`).join('\n'), t(RS.rsNogleFilerBlevIkkeOmdoebt));
     }
   }
 
@@ -882,7 +899,7 @@
       if (fileCount > 0) {
         const r = await API.executeRename(filePlan);
         fileLog = r.log;
-        failedRows = r.rows.filter((x) => x.status === 'Failed').map((x) => `${x.oldName.replace(/^.*[\\/]/, '')}: ${t(x.detail)}`);
+        failedRows = r.rows.filter((x) => x.status === 'Failed').map((x) => `${x.oldName.replace(/^.*[\\/]/, '')}: ${PHONE.errText(x.detail, t)}`);
         if (fileLog.length) await applyRenameLog(fileLog, false);
       }
       if (act.folderMask) {
@@ -890,7 +907,7 @@
         if (folderPlan.some((r) => r.status === 'Ok')) {
           const r = await API.executeRename(folderPlan);
           folderLog = r.log;
-          failedRows = failedRows.concat(r.rows.filter((x) => x.status === 'Failed').map((x) => `${x.oldName}: ${t(x.detail)}`));
+          failedRows = failedRows.concat(r.rows.filter((x) => x.status === 'Failed').map((x) => `${x.oldName}: ${PHONE.errText(x.detail, t)}`));
           if (folderLog.length) await applyRenameLog(folderLog, false);
         }
       }
@@ -1265,7 +1282,7 @@
   let playerAvailable = false, playWithCache = []; // RebuildPlayWith's list, read at start and after "Vælg program"
   const playInternal = () => bool('Player', 'Internal', true) && playerAvailable;
   const iniList = (sec) => PLAYTOOLS.listFromIni(Object.entries(S[sec.toLowerCase()] || {}));
-  const playTargets = () => { const { files, index } = PLAYTOOLS.playTargets(state); return PLAYER.start(files, index); };
+  const playTargets = () => { if (phoneOnly()) return; const { files, index } = PLAYTOOLS.playTargets(state); return PLAYER.start(files, index); };
   const reportPlay = (e) => DIALOG.info(String(e), t(RS.rsAfspilFil));
   async function refreshPlayWith() { playWithCache = await API.playWithList(); }
 
@@ -1296,6 +1313,7 @@
   }
   // from: PlayWithClick — -1 the built-in player, -2 Windows' own program, -3 choose a program
   async function playWithClick(tag) {
+    if (phoneOnly(t(RS.rsAfspilMed))) return;
     if (tag === -1) return playTargets();
     let sel = selectedTracks();
     if (!sel.length && state.items[state.focus]) sel = [state.items[state.focus]];
@@ -1439,9 +1457,9 @@
     aWords: editWords,
     FActManageActions: manageActions,
     aCoverIn: covers.coverIn,
-    aReplayGain: analysis.replayGain,
+    aReplayGain: pcOnly(analysis.replayGain),
     aRemoveRG: analysis.removeRG,
-    aAnalyze: analysis.analyze,
+    aAnalyze: pcOnly(analysis.analyze),
     aConvertKeys: analysis.convertKeys,
     aCoverOut: covers.coverOut,
     aCoverAsFolder: covers.coverAsFolder,
@@ -1466,19 +1484,25 @@
     aExtM4B: () => changeExt(1),
     aExtM4BBack: () => changeExt(2),
     aOpen: openFolder,
-    aExplorer: showInExplorer,
-    aProperties: showProperties,
-    aPlay: playFile,
-    aPlayFolder: playFolder,
-    aPlChecked: () => savePlaylistDialog(SAVE.targets(state).items),
-    aPlAll: () => savePlaylistDialog(state.items),
-    aQuickPlaylist: quickPlaylist,
+    aExplorer: pcOnly(showInExplorer),
+    aProperties: pcOnly(showProperties),
+    aPlay: pcOnly(playFile),
+    aPlayFolder: pcOnly(playFolder),
+    aPlChecked: pcOnly(() => savePlaylistDialog(SAVE.targets(state).items)),
+    aPlAll: pcOnly(() => savePlaylistDialog(state.items)),
+    aQuickPlaylist: pcOnly(quickPlaylist),
     aGenres: editGenres,
     aKeys: showShortcuts,
     aAbout: showAbout,
     // phase 6
     aWeb: webLookup,
     aExport: exportImport,
+    // phase 9a
+    aAddPhone: () => PHONE.addPhone({
+      stopScan: () => { if (state.scanning) API.scanCancel(); },
+      reloadTree: () => TREE.reload(),
+      navigate: (p) => navigate(p),
+    }),
     aToken: tokenAction,
   };
   const ENABLED = {
@@ -1608,6 +1632,7 @@
     $('#lang-select').addEventListener('change', (e) => setLanguage(e.target.value));
     $('#address').addEventListener('keydown', (e) => { if (e.key === 'Enter') navigate(e.target.value.trim()); });
     $('#address').addEventListener('change', (e) => { if (state.history.includes(e.target.value)) navigate(e.target.value); });
+    TREE.onPhoneError = phoneError;
     await TREE.init($('#tree'), (path) => navigate(path, { fromTree: true }));
     const last = get('Main', 'FixedStartFolder', '0') === '1' && get('Main', 'StartFolder') ? get('Main', 'StartFolder') : get('Main', 'LastFolder');
     const given = await API.startPaths(); // from Explorer's "Åbn i TidyTag"
