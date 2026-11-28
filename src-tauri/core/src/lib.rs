@@ -11,6 +11,7 @@ pub mod fileio;
 pub mod id3sync;
 pub mod loudness;
 pub mod model;
+pub mod musicanalysis;
 pub mod playlist;
 pub mod read;
 pub mod replaygain;

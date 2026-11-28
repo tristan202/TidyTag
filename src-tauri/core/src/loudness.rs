@@ -97,7 +97,7 @@ impl LoudnessMeter {
             w[5] = 1.41;
         }
         self.weight = w;
-        self.sub_len = ((rate as f64 / 10.0).round() as u64).max(1);
+        self.sub_len = (crate::text::pascal_round(rate as f64 / 10.0) as u64).max(1); // Pascal Round: ties to even
         self.sub_pos = 0;
         self.sub_sum = 0.0;
         self.sub_count = 0;
