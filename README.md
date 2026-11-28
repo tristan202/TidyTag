@@ -227,6 +227,10 @@ design is `docs/superpowers/specs/2026-11-26-tidytag-tauri-design.md`.
   CSV, tab text, HTML or XML with chosen columns (byte for byte as 1.2), and import tag values
   from CSV/TXT/XLSX with a preview before writing. XLSX is read with `calamine`; CSV files saved
   by older Excel in cp1252 are read too.
+- **Phase 9a:** phones with TidyTag Companion over Wi-Fi: *Tilføj telefon...* pairs a phone, which
+  then shows in the folder tree; its files are read, tagged, renamed and trashed in place through
+  the file layer (`core/src/fsl.rs`), as 1.2's `filelayer.pas`. Actions that only work on the PC
+  say so on a phone folder. The USB copy method (*Åbn mappe på telefon...*) is phase 9b.
 
 **Layout:**
 - `src-tauri/core/`: the engine, without UI. It holds the tag readers ported from the Pascal units,
@@ -287,6 +291,16 @@ all files. 2.0 must give the same:
 ```
 powershell -File tools\make-analysis-corpus.ps1
 $env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --test golden_analysis
+```
+
+**Phone tests.** They run against the Companion's desktop jar, which serves a folder like a phone
+(build it with `companion\gradlew.bat -p companion :core:desktopJar` and JDK 17). Without the two
+variables they are skipped; with `TIDYTAG_CORPUS` too, tag writing on the phone is compared byte
+for byte with the PC:
+```
+$env:TIDYTAG_COMPANION_JAR = "companion\core\build\libs\companion-desktop.jar"
+$env:TIDYTAG_JAVA = "$env:LOCALAPPDATA\TidyTagBuildTools\jdk17\bin\java.exe"
+cd src-tauri; cargo test -p tidytag-core phone
 ```
 
 **Generated files.** `renderer/strings.js` comes from `languages/src/translations.json`, and
