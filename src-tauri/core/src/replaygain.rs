@@ -16,6 +16,36 @@ pub struct Measure {
     pub error: String,
 }
 
+const NO_SOUND: &str = "ingen lyd";
+
+/// Measures one file.
+// from: MeasureFile
+pub fn measure_file(path: &std::path::Path, cancel: &std::sync::atomic::AtomicBool) -> Measure {
+    struct Sink(crate::loudness::LoudnessMeter);
+    impl crate::decode::PcmSink for Sink {
+        fn format(&mut self, rate: u32, channels: u32) -> Result<(), String> {
+            self.0.set_format(rate, channels)
+        }
+        fn data(&mut self, d: &[f32]) {
+            self.0.add_frames(d)
+        }
+    }
+    let mut m = Measure { path: path.to_string_lossy().into_owned(), loudness: f64::NEG_INFINITY, ..Default::default() };
+    let mut sink = Sink(crate::loudness::LoudnessMeter::new());
+    if let Err(e) = crate::decode::decode_audio(path, &mut sink, cancel) {
+        m.error = e;
+        return m;
+    }
+    if sink.0.frames() == 0 {
+        m.error = NO_SOUND.into();
+        return m;
+    }
+    m.blocks = sink.0.blocks();
+    m.peak = sink.0.peak();
+    m.loudness = gated_loudness(&m.blocks);
+    m
+}
+
 /// The track gain text; '' for silence.
 // from: TrackGainText
 pub fn track_gain_text(m: &Measure) -> String {
