@@ -66,3 +66,33 @@ test('statusTexts are 1.2s five panels', () => {
   const s = L.statusTexts(items, [items[1]], 0);
   assert.deepStrictEqual(s, ['Filer i alt: 2', 'Markerede: 1', 'Samlet tid: 3:05', 'Markeret tid: 2:05', 'Afkrydset: 1']);
 });
+
+// from: CellText (HideExtensions)
+test('hidden extensions show the file name without its extension', () => {
+  const fn = L.COLUMNS.findIndex((c) => c.kind === 'filename');
+  L.displayOptions.hideExtensions = true;
+  assert.strictEqual(L.cellText(tr({ fileName: 'Song.flac' }), fn), 'Song');
+  assert.strictEqual(L.cellText(tr({ fileName: 'a.b.mp3' }), fn), 'a.b');
+  L.displayOptions.hideExtensions = false;
+  assert.strictEqual(L.cellText(tr({ fileName: 'Song.flac' }), fn), 'Song.flac');
+});
+
+// from: FileListCustomDrawSubItem
+test('marks: low bitrate red, MP3 without ID3v1 orange', () => {
+  const o = { markLowBitrate: true, lowBitrate: 128, markNoId3v1: true };
+  assert.strictEqual(L.cellMark(tr({ bitrate: 96 }), 'bitrate', o), 'mark-low');
+  assert.strictEqual(L.cellMark(tr({ bitrate: 128 }), 'bitrate', o), '');
+  assert.strictEqual(L.cellMark(tr({ bitrate: 0 }), 'bitrate', o), '');
+  assert.strictEqual(L.cellMark(tr({ fileName: 'a.MP3', tagTypes: 'ID3v2.3' }), 'filename', o), 'mark-nov1');
+  assert.strictEqual(L.cellMark(tr({ fileName: 'a.mp3', tagTypes: 'ID3v1 ID3v2.3' }), 'filename', o), '');
+  assert.strictEqual(L.cellMark(tr({ fileName: 'a.flac', tagTypes: '' }), 'filename', o), '');
+  assert.strictEqual(L.cellMark(tr({ bitrate: 96 }), 'bitrate', { ...o, markLowBitrate: false }), '');
+  assert.strictEqual(L.cellMark(tr({ fileName: 'a.mp3' }), 'filename', { ...o, markNoId3v1: false }), '');
+});
+
+test('row height follows the font size (0 = default)', () => {
+  assert.strictEqual(L.rowHeight(0), 24);
+  assert.strictEqual(L.rowHeight(9), 24);
+  assert.strictEqual(L.rowHeight(14), 33);
+  assert.strictEqual(L.rowHeight(24), 56);
+});

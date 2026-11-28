@@ -126,7 +126,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 #folderbar .ic { width: 24px; height: 22px; }
 #folderbar .ic svg { width: 15px; height: 15px; }
 #tree { flex: 1; overflow: auto; padding: 2px 6px 10px; outline: none; user-select: none; }
-.tnode { display: flex; align-items: center; gap: 4px; height: 24px; padding-right: 8px; border-radius: var(--radius-sm); white-space: nowrap; cursor: default; }
+.tnode { display: flex; align-items: center; gap: 4px; height: var(--row, 24px); padding-right: 8px; border-radius: var(--radius-sm); white-space: nowrap; cursor: default; }
 .tnode:hover { background: #191c2a; }
 .tnode.sel { background: var(--raised); }
 #tree:focus .tnode.sel { background: var(--sel); }
@@ -156,6 +156,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 .cell.chk { text-align: center; cursor: pointer; color: var(--muted); }
 .row.checked .cell.chk { color: var(--accent); }
 .cell.err { color: var(--danger); }
+.cell.mark-low { color: var(--danger); }
+.cell.mark-nov1 { color: var(--warn); }
+#list.grid-lines .row { border-bottom: 1px solid var(--border); box-sizing: border-box; }
+#list.grid-lines .cell { height: 100%; line-height: calc(var(--row) - 1px); border-right: 1px solid var(--border); box-sizing: border-box; }
 .list-msg { position: absolute; top: 60px; left: 0; right: 0; text-align: center; color: var(--muted); }
 
 /* ---------- status bar ---------- */

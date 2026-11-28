@@ -27,12 +27,16 @@
     return Math.floor((bytes + 1023) / 1024) + ' KB';
   }
 
+  /** The Settings dialog's file-list options that change cell texts (1.2's AppOptions). */
+  const displayOptions = { hideExtensions: false };
+  const stripExt = (n) => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(0, i) : n; };
+
   // from: CellText
   function cellText(tr, col) {
     const c = COLUMNS[col];
     switch (c.kind) {
       case 'check': return tr.checked ? '☑' : '☐';
-      case 'filename': return tr.fileName;
+      case 'filename': return displayOptions.hideExtensions ? stripExt(tr.fileName) : tr.fileName;
       case 'field': return tr.fields[c.field] || '';
       case 'duration': return formatDuration(tr.duration);
       case 'bitrate': return tr.bitrate > 0 ? String(tr.bitrate) : '';
@@ -122,5 +126,16 @@
     ];
   }
 
-  return { COLUMNS, formatDuration, formatSize, cellText, leadingNumber, compareTracks, visibleWindow, applyBatch, statusTexts };
+  /** '' or the colour class of a cell: low bitrate red, an MP3 without ID3v1 orange. */
+  // from: FileListCustomDrawSubItem
+  function cellMark(tr, kind, o) {
+    if (kind === 'bitrate' && o.markLowBitrate && tr.bitrate > 0 && tr.bitrate < o.lowBitrate) return 'mark-low';
+    if (kind === 'filename' && o.markNoId3v1 && /\.mp3$/i.test(tr.fileName) && !String(tr.tagTypes).includes('ID3v1')) return 'mark-nov1';
+    return '';
+  }
+
+  /** The list's row height in px for a font size in points (0 = the default). */
+  const rowHeight = (pt) => (pt > 0 ? Math.max(24, Math.ceil((pt * 4) / 3 * 1.75)) : 24);
+
+  return { COLUMNS, displayOptions, cellMark, rowHeight, formatDuration, formatSize, cellText, leadingNumber, compareTracks, visibleWindow, applyBatch, statusTexts };
 });
