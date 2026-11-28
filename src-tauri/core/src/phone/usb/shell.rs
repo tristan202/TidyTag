@@ -102,6 +102,16 @@ pub fn item_key(item: &IShellItem) -> String {
     }
 }
 
+/// The item a file entry's key opens is that file: not a folder, and not an MTP ID list whose
+/// object id is empty (the phone's copy can hand those back; they open nothing usable).
+pub fn is_file_item(item: &IShellItem) -> bool {
+    opens_a_file(&item_name(item, windows::Win32::UI::Shell::SIGDN_DESKTOPABSOLUTEPARSING), is_folder(item))
+}
+
+fn opens_a_file(parsing: &str, folder: bool) -> bool {
+    !folder && !parsing.is_empty() && !parsing.ends_with('\\')
+}
+
 /// A folder, not a zip file (those are both).
 // from: ItemIsFolder
 pub fn is_folder(item: &IShellItem) -> bool {
@@ -261,6 +271,17 @@ impl Op {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What the phone's copy handed back for mp3-2.mp3: the device path with an empty object id.
+    #[test]
+    fn a_file_key_without_object_id_is_not_a_file() {
+        let dev = r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\?\usb#vid_18d1&pid_4ee2#{6ac27878}\SID-{10001,,245501087744}\{6B0B1656-F56B-032D-0000-000000000000}";
+        assert!(!opens_a_file(&format!("{dev}\\"), false));
+        assert!(opens_a_file(&format!("{dev}\\{{6B0B165B-9971-9680-0000-000000000000}}"), false));
+        assert!(opens_a_file(r"C:\Musik\a.mp3", false));
+        assert!(!opens_a_file(r"C:\Musik", true));
+        assert!(!opens_a_file("", false));
+    }
 
     fn dir(name: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!("tidytag-usb1s-{name}-{}", std::process::id()));

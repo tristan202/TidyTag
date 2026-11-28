@@ -169,8 +169,8 @@ impl Mirror {
     // from: TPhoneMirror.PhoneItem
     fn phone_item(&self, i: usize) -> Option<IShellItem> {
         let e = &self.entries[i];
-        // the phone's copy can hand back a key that opens the folder (MTP: no object id)
-        item_from(&e.key).filter(|it| e.is_dir || !is_folder(it)).or_else(|| if self.entries[i].phone_rel.is_empty() { None } else { self.resolve_phone(&self.entries[i].phone_rel) })
+        // the phone's copy can hand back a key that opens no file (MTP: no object id)
+        item_from(&e.key).filter(|it| e.is_dir || is_file_item(it)).or_else(|| if self.entries[i].phone_rel.is_empty() { None } else { self.resolve_phone(&self.entries[i].phone_rel) })
     }
 
     fn op(owner: isize) -> Option<Op> {

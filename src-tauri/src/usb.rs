@@ -220,7 +220,7 @@ mod tests {
         enter(&state, 0, &copy).unwrap();
         let s2 = state.clone();
         let t = std::thread::spawn(move || sync_locked(&s2, 0, true));
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        std::thread::sleep(std::time::Duration::from_millis(10));
         assert!(state.0.try_lock().is_err(), "the sync holds the working copy");
         std::fs::rename(copy.join("a.mp3"), copy.join("b.mp3")).unwrap();
         renamed(&state, &[LogItem { old_name: copy.join("a.mp3").to_string_lossy().into(), new_name: copy.join("b.mp3").to_string_lossy().into() }], false);
