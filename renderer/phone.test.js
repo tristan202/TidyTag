@@ -30,3 +30,27 @@ test('never start in a phone folder', () => {
   assert.strictEqual(PHONE.startFolder('C:\\Musik'), 'C:\\Musik');
   assert.strictEqual(PHONE.startFolder(''), '');
 });
+
+// from: UpdateCaption (the working copy of a USB phone folder)
+test('working copy caption', () => {
+  const root = 'C:\\Users\\a\\AppData\\Local\\TidyTag\\Phone\\Pixel_Music_Rock';
+  assert.strictEqual(PHONE.mirrorCaption('Pixel\\Music\\Rock', root, root, t), 'TidyTag - Telefon: Pixel\\Music\\Rock');
+  assert.strictEqual(PHONE.mirrorCaption('Pixel\\Music\\Rock', root, root + '\\Live', t), 'TidyTag - Telefon: Pixel\\Music\\Rock\\Live');
+});
+
+// from: TimerPhoneTimer — not while files are read or a dialog (which may be writing) is open
+test('sync plan', () => {
+  assert.strictEqual(PHONE.syncPlan({ hasMirror: true, scanning: false, modalOpen: false }), 'sync');
+  assert.strictEqual(PHONE.syncPlan({ hasMirror: true, scanning: true, modalOpen: false }), 'wait');
+  assert.strictEqual(PHONE.syncPlan({ hasMirror: true, scanning: false, modalOpen: true }), 'wait');
+  assert.strictEqual(PHONE.syncPlan({ hasMirror: false, scanning: false, modalOpen: false }), 'wait');
+  // a save in progress writes <file>.tidytag-tmp next to the file: not while that happens
+  assert.strictEqual(PHONE.syncPlan({ hasMirror: true, scanning: false, modalOpen: false, writing: true }), 'wait');
+});
+
+// from: FormCloseQuery
+test('leave and close force sync', () => {
+  assert.strictEqual(PHONE.closeSync({ sent: 2, errors: [] }, t), null);
+  const txt = PHONE.closeSync({ sent: 0, errors: ['a.mp3 findes ikke på telefonen', 'Telefonen svarede: %s|x'] }, t);
+  assert.ok(txt.startsWith('Nogle ændringer kunne ikke sendes til telefonen:\na.mp3 findes ikke på telefonen\nTelefonen svarede: x\nDe ligger stadig'), txt);
+});

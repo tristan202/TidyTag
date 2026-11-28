@@ -6,6 +6,7 @@ mod commands;
 mod edit;
 mod exportcmd;
 mod phone;
+mod usb;
 mod files;
 mod rename;
 mod player;
@@ -63,6 +64,7 @@ fn main() {
         .manage(commands::WriteState::default())
         .manage(analysis::AnalysisState::default())
         .manage(phone::PhoneState::default())
+        .manage(usb::MirrorState::default())
         .manage(files::PlayerHolder::default())
         .manage(files::StartPaths(std::sync::Mutex::new(Some(shell::command_line_paths(&std::env::args_os().collect::<Vec<_>>())))))
         .invoke_handler(tauri::generate_handler![
@@ -135,6 +137,11 @@ fn main() {
             phone::phone_discover,
             phone::phone_pair,
             phone::phone_reach,
+            usb::phone_open_folder,
+            usb::phone_download,
+            usb::mirror_enter,
+            usb::mirror_sync,
+            usb::mirror_renamed,
             rename::mask_fields_cmd,
         ])
         .run(tauri::generate_context!())

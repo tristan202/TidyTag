@@ -230,7 +230,13 @@ design is `docs/superpowers/specs/2026-11-26-tidytag-tauri-design.md`.
 - **Phase 9a:** phones with TidyTag Companion over Wi-Fi: *Tilføj telefon...* pairs a phone, which
   then shows in the folder tree; its files are read, tagged, renamed and trashed in place through
   the file layer (`core/src/fsl.rs`), as 1.2's `filelayer.pas`. Actions that only work on the PC
-  say so on a phone folder. The USB copy method (*Åbn mappe på telefon...*) is phase 9b.
+  say so on a phone folder.
+- **Phase 9b:** phones over USB without the app (*Åbn mappe på telefon...*), as 1.2's
+  `phonesync.pas`: the folder is copied to a working copy under `%LOCALAPPDATA%\TidyTag\Phone`,
+  and changes, renames and moves are sent back through the Windows shell (`IFileOperation`) every
+  two seconds, when the folder is left and before TidyTag closes. The working copy's
+  `.tidytag-phone.txt` has 1.2's format, so a working copy made by 1.2 opens in 2.0. Code in
+  `core/src/phone/usb/`; the tests use ordinary folders as the "phone".
 
 **Layout:**
 - `src-tauri/core/`: the engine, without UI. It holds the tag readers ported from the Pascal units,
