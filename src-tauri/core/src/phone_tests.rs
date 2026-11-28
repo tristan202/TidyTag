@@ -179,3 +179,26 @@ fn no_std_fs_on_phone_paths() {
     }
     assert!(bad.is_empty(), "direct file access outside fsl:\n{}", bad.join("\n"));
 }
+
+/// 1.2's scan thread ends at the first phone error and the status bar shows it; the tracks
+/// read so far are kept (scanthread.pas, mainform ErrorText).
+#[test]
+fn scan_stops_when_the_phone_goes() {
+    let Some((mut s, root, _l)) = setup("scanlost") else { return };
+    for i in 0..120 {
+        std::fs::write(root.join("Music").join(format!("{i:03}.mp3")), b"not really audio").unwrap();
+    }
+    let no = std::sync::atomic::AtomicBool::new(false);
+    let mut stopped = false;
+    let (count, error) = crate::scan::scan(&pp("Music"), false, &no, |_| {}, |_, _| {
+        if !stopped {
+            s.stop(); // gone after the listing, before the first prefetch
+            stopped = true;
+        }
+    });
+    assert_eq!(count, 0, "nothing read after the phone went");
+    assert!(error.starts_with("Telefonen svarer ikke"), "{error}");
+    reset_phones();
+    let (_, error) = crate::scan::scan(&pp("Music"), false, &no, |_| {}, |_, _| {});
+    assert!(!error.is_empty(), "a folder that cannot be listed is an error too");
+}

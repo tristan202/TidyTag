@@ -235,7 +235,7 @@
   API.on('scan-done', (msg) => {
     if (msg.scanId !== state.scanId) return;
     state.scanning = false;
-    state.message = '';
+    state.message = msg.error ? PHONE.errText(msg.error, t) : ''; // from: ErrorText → SetMessage
     if (bool('View', 'AutoFitColumns', false)) autoFit();
     applyPendingSelect(false);
     renderRows();

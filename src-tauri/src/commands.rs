@@ -130,6 +130,8 @@ struct ScanProgress {
 struct ScanDone {
     scan_id: u32,
     count: usize,
+    /// '' or the phone error that stopped the scan (1.2's ErrorText, shown in the status bar)
+    error: String,
 }
 
 /// The cancel flag of the running scan.
@@ -147,7 +149,7 @@ pub fn scan_start(app: AppHandle, state: State<ScanState>, path: String, subfold
         *cur = cancel.clone();
     }
     std::thread::spawn(move || {
-        let count = scan::scan(
+        let (count, error) = scan::scan(
             Path::new(&path),
             subfolders,
             &cancel,
@@ -159,7 +161,7 @@ pub fn scan_start(app: AppHandle, state: State<ScanState>, path: String, subfold
                 let _ = app.emit("scan-progress", ScanProgress { scan_id, done, total });
             },
         );
-        let _ = app.emit("scan-done", ScanDone { scan_id, count });
+        let _ = app.emit("scan-done", ScanDone { scan_id, count, error });
     });
 }
 

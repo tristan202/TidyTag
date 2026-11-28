@@ -15,14 +15,19 @@ fn sort_key(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
-// from: TScanThread.CollectFiles — a folder's files first (name order), then its subfolders
-fn collect(dir: &Path, subfolders: bool, cancel: &AtomicBool, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = crate::fsl::list_dir(dir) else { return };
+// from: TScanThread.CollectFiles — a folder's files first (name order), then its subfolders.
+// A local folder that cannot be read is skipped; a phone that does not answer stops the scan.
+fn collect(dir: &Path, subfolders: bool, cancel: &AtomicBool, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    let entries = match crate::fsl::list_dir(dir) {
+        Ok(e) => e,
+        Err(e) if crate::fsl::is_phone_path(dir) => return Err(e),
+        Err(_) => return Ok(()),
+    };
     let mut files = Vec::new();
     let mut dirs = Vec::new();
     for e in entries {
         if cancel.load(Ordering::Relaxed) {
-            return;
+            return Ok(());
         }
         let p = dir.join(&e.name);
         if e.is_dir {
@@ -37,21 +42,23 @@ fn collect(dir: &Path, subfolders: bool, cancel: &AtomicBool, out: &mut Vec<Path
     dirs.sort_by_key(|p| sort_key(p));
     out.extend(files);
     for d in dirs {
-        collect(&d, true, cancel, out);
+        collect(&d, true, cancel, out)?;
     }
+    Ok(())
 }
 
 /// Lists the audio files, then reads them (without picture data) and hands them over in
-/// batches of `BATCH`. Checks `cancel` between files. Returns the number of files read.
+/// batches of `BATCH`. Checks `cancel` between files. Returns the number of files read and
+/// 1.2's ErrorText ('' or the phone error that stopped the scan; what was read is kept).
 pub fn scan(
     dir: &Path,
     subfolders: bool,
     cancel: &AtomicBool,
     mut on_batch: impl FnMut(Vec<AudioInfo>),
     mut on_progress: impl FnMut(usize, usize),
-) -> usize {
+) -> (usize, String) {
     let mut files = Vec::new();
-    collect(dir, subfolders, cancel, &mut files);
+    let mut error = collect(dir, subfolders, cancel, &mut files).err().unwrap_or_default();
     let total = files.len();
     on_progress(0, total);
     let mut batch = Vec::with_capacity(BATCH);
@@ -62,7 +69,10 @@ pub fn scan(
         }
         // phone files: the tag parts of the next 50 files in one request
         if i % PREFETCH_CHUNK == 0 && crate::fsl::is_phone_path(f) {
-            crate::fsl::prefetch_tags(&files[i..(i + PREFETCH_CHUNK).min(files.len())]);
+            if let Err(e) = crate::fsl::prefetch_tags(&files[i..(i + PREFETCH_CHUNK).min(files.len())]) {
+                error = e;
+                break;
+            }
         }
         batch.push(read_audio_info(f, false));
         done += 1;
@@ -75,7 +85,7 @@ pub fn scan(
         on_batch(batch);
         on_progress(done, total);
     }
-    done
+    (done, error)
 }
 
 #[cfg(test)]
@@ -96,7 +106,7 @@ mod tests {
     fn scan_streams_batches() {
         let d = folder("batches", 450);
         let mut sizes = Vec::new();
-        let n = scan(&d, false, &AtomicBool::new(false), |b| sizes.push(b.len()), |_, _| {});
+        let (n, _) = scan(&d, false, &AtomicBool::new(false), |b| sizes.push(b.len()), |_, _| {});
         assert_eq!(n, 450);
         assert_eq!(sizes, vec![200, 200, 50]);
         std::fs::remove_dir_all(d).unwrap();
@@ -107,7 +117,7 @@ mod tests {
         let d = folder("cancel", 450);
         let cancel = AtomicBool::new(false);
         let mut got = 0;
-        let n = scan(&d, false, &cancel, |b| { got += b.len(); cancel.store(true, Ordering::Relaxed); }, |_, _| {});
+        let (n, _) = scan(&d, false, &cancel, |b| { got += b.len(); cancel.store(true, Ordering::Relaxed); }, |_, _| {});
         assert!(n < 450 && got < 450, "read {n}");
         std::fs::remove_dir_all(d).unwrap();
     }
@@ -136,7 +146,7 @@ mod tests {
         let d = folder("sub", 1);
         std::fs::create_dir_all(d.join("sub")).unwrap();
         std::fs::write(d.join("sub").join("x.flac"), b"").unwrap();
-        let count = |sub| scan(&d, sub, &AtomicBool::new(false), |_| {}, |_, _| {});
+        let count = |sub| scan(&d, sub, &AtomicBool::new(false), |_| {}, |_, _| {}).0;
         assert_eq!(count(false), 1);
         assert_eq!(count(true), 2);
         std::fs::remove_dir_all(d).unwrap();

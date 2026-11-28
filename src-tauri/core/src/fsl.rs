@@ -607,12 +607,13 @@ pub fn list_dir(p: &Path) -> Result<Vec<PhoneEntry>, String> {
 
 /// Fetches the start and end of many phone files in one request, for reading their tags.
 // from: PrefetchTags
-pub fn prefetch_tags(files: &[PathBuf]) {
+/// A phone that does not answer is an error (the scan stops, as 1.2's EPhoneError).
+pub fn prefetch_tags(files: &[PathBuf]) -> Result<(), String> {
     let mut batch: Vec<&PathBuf> = Vec::new();
     let mut cur: Option<Arc<Phone>> = None;
     let fetch = |ph: &Arc<Phone>, batch: &[&PathBuf]| {
         let rels: Vec<String> = batch.iter().map(|p| rel_of(p)).collect();
-        let Ok(r) = ph.peek(&rels, PEEK_HEAD, PEEK_TAIL) else { return };
+        let r = ph.peek(&rels, PEEK_HEAD, PEEK_TAIL)?;
         let mut g = PEEKS.lock().unwrap_or_else(|e| e.into_inner());
         let map = g.get_or_insert_with(HashMap::new);
         for pk in r {
@@ -620,12 +621,13 @@ pub fn prefetch_tags(files: &[PathBuf]) {
                 map.insert(key(batch[i]), PeekEntry { size: pk.size, mtime: pk.mtime, head: pk.head, tail: pk.tail });
             }
         }
+        Ok::<(), String>(())
     };
     for f in files.iter().filter(|f| is_phone_path(f)) {
         let Ok(ph) = phone_for_path(f) else { continue };
         if cur.as_ref().is_some_and(|c| !Arc::ptr_eq(c, &ph)) || batch.len() >= PEEK_BATCH {
             if let Some(c) = &cur {
-                fetch(c, &batch);
+                fetch(c, &batch)?;
             }
             batch.clear();
         }
@@ -633,8 +635,9 @@ pub fn prefetch_tags(files: &[PathBuf]) {
         batch.push(f);
     }
     if let Some(c) = &cur {
-        fetch(c, &batch);
+        fetch(c, &batch)?;
     }
+    Ok(())
 }
 
 /// Modified time in ms since 1970.
@@ -846,7 +849,7 @@ mod tests {
         let Some((_s, root)) = setup("fsl-cache") else { return };
         let c = root.join("Music").join("c.mp3");
         std::fs::write(&c, pattern(3000, 0)).unwrap();
-        prefetch_tags(&[pp(r"Music\c.mp3")]);
+        prefetch_tags(&[pp(r"Music\c.mp3")]).unwrap();
         let mut f = open_rw(&pp(r"Music\c.mp3")).unwrap();
         f.write_all(&[42]).unwrap();
         f.finish().unwrap();
@@ -854,7 +857,7 @@ mod tests {
         open_read(&pp(r"Music\c.mp3")).unwrap().read_exact(&mut b).unwrap();
         assert_eq!(b[0], 42, "a new stream sees the write, not the prefetched bytes");
         // changed on the phone itself (same size): the prefetched head must not be used
-        prefetch_tags(&[pp(r"Music\c.mp3")]);
+        prefetch_tags(&[pp(r"Music\c.mp3")]).unwrap();
         std::fs::write(&c, pattern(3000, 9)).unwrap();
         std::fs::File::options().write(true).open(&c).unwrap()
             .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1262304000)).unwrap();
