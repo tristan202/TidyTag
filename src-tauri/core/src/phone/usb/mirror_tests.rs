@@ -177,6 +177,32 @@ fn rename_then_change_both_sent() {
     assert!(errors.is_empty(), "{errors:?}");
 }
 
+/// The phone's copy can hand back a key that opens the folder, not the file (MTP: no object
+/// id). A later rename then finds the file by name instead of renaming the folder.
+#[test]
+fn file_key_that_opens_a_folder_is_found_by_name() {
+    let (_w, phone, mirror, names) = setup("folderkey");
+    download_phone_folder(0, &s(&phone), r"Test\Rock", &mirror).unwrap();
+    let man = mirror.join(MANIFEST);
+    let _ = std::process::Command::new("attrib").args(["-h"]).arg(&man).status();
+    let text = std::fs::read_to_string(&man).unwrap();
+    let bad: String = text.lines().map(|l| {
+        let mut f: Vec<String> = l.split('\t').map(String::from).collect();
+        if f[0] == "F" && f[1] == names[0] { f[2] = s(&phone); }
+        f.join("\t") + "\r\n"
+    }).collect();
+    std::fs::write(&man, bad).unwrap();
+    let mut m = Mirror::load(&mirror).unwrap();
+    std::fs::rename(mirror.join(&names[0]), mirror.join("Ny.mp3")).unwrap();
+    m.renamed(&mirror.join(&names[0]), &mirror.join("Ny.mp3"));
+    let mut errors = Vec::new();
+    sync_twice(&mut m, &mut errors);
+    assert!(phone.exists(), "the folder was renamed");
+    assert!(same(&phone.join("Ny.mp3"), &mirror.join("Ny.mp3")), "file not renamed");
+    assert!(!phone.join(&names[0]).exists());
+    assert!(errors.is_empty(), "{errors:?}");
+}
+
 /// A mirror made by 1.2 opens in 2.0 and is written back byte for byte.
 #[test]
 fn manifest_round_trips_1_2_lines() {

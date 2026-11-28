@@ -159,14 +159,7 @@ impl Mirror {
     fn resolve_phone(&self, phone_rel: &str) -> Option<IShellItem> {
         let mut cur = item_from(&self.root_key)?;
         for part in phone_rel.trim_end_matches('\\').split('\\') {
-            let kids = children(&cur);
-            let names: Vec<String> = kids.iter().map(|k| item_name(k, NAME_NORMAL)).collect();
-            let exact = names.iter().position(|n| ci(n, part));
-            // Explorer may hide extensions
-            let stem = Path::new(part).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let loose: Vec<usize> = names.iter().enumerate().filter(|(_, n)| ci(n, &stem)).map(|(i, _)| i).collect();
-            let i = exact.or(if loose.len() == 1 { Some(loose[0]) } else { None })?;
-            cur = kids.into_iter().nth(i)?;
+            cur = find_child(&cur, part)?;
         }
         Some(cur)
     }
@@ -175,7 +168,9 @@ impl Mirror {
     /// parent folder is renamed).
     // from: TPhoneMirror.PhoneItem
     fn phone_item(&self, i: usize) -> Option<IShellItem> {
-        item_from(&self.entries[i].key).or_else(|| if self.entries[i].phone_rel.is_empty() { None } else { self.resolve_phone(&self.entries[i].phone_rel) })
+        let e = &self.entries[i];
+        // the phone's copy can hand back a key that opens the folder (MTP: no object id)
+        item_from(&e.key).filter(|it| e.is_dir || !is_folder(it)).or_else(|| if self.entries[i].phone_rel.is_empty() { None } else { self.resolve_phone(&self.entries[i].phone_rel) })
     }
 
     fn op(owner: isize) -> Option<Op> {
@@ -258,7 +253,7 @@ impl Mirror {
                 if !(e.is_dir && e.rel != e.phone_rel && e.rel.split('\\').count() == depth + 1) {
                     continue;
                 }
-                let (rel, phone_rel, key) = (e.rel.clone(), e.phone_rel.clone(), e.key.clone());
+                let (rel, phone_rel) = (e.rel.clone(), e.phone_rel.clone());
                 let item = self.phone_item(i);
                 let mut err = String::new();
                 let dest = self.folder_item(owner, &parent_dir(&rel), &mut err);
@@ -274,7 +269,7 @@ impl Mirror {
                 }
                 let r = op.perform();
                 errors.extend(r.errors);
-                let Some(new_key) = r.created.get(&key).cloned() else { continue };
+                let Some(new_key) = r.created.get(&item_key(&item)).cloned() else { continue };
                 // the files and folders inside went along
                 for (j, x) in self.entries.iter_mut().enumerate() {
                     if j != i && starts_ci(&x.phone_rel, &phone_rel) {
@@ -320,7 +315,7 @@ impl Mirror {
                     }
                     let r = op.perform();
                     errors.extend(r.errors);
-                    if let Some(k) = r.created.get(&self.entries[i].key).cloned() {
+                    if let Some(k) = r.created.get(&item_key(&item)).cloned() {
                         self.entries[i].key = k;
                         self.entries[i].phone_rel = rel.clone();
                         n += 1;
@@ -361,6 +356,8 @@ impl Mirror {
             let r = op.perform();
             errors.extend(r.errors);
             let Some(k) = r.created.get(&item_key(&item)).cloned() else { continue };
+            // by name: the key the phone's copy hands back may not open the file
+            let k = find_child(&dest, &name_part(&rel)).map(|c| item_key(&c)).unwrap_or(k);
             let e = &mut self.entries[i];
             e.key = k;
             e.phone_rel = rel;
@@ -372,6 +369,17 @@ impl Mirror {
         let _ = self.save();
         (n, errors)
     }
+}
+
+/// The child of `folder` named `name` (Explorer may hide extensions: a unique stem match counts).
+fn find_child(folder: &IShellItem, name: &str) -> Option<IShellItem> {
+    let kids = children(folder);
+    let names: Vec<String> = kids.iter().map(|k| item_name(k, NAME_NORMAL)).collect();
+    let exact = names.iter().position(|n| ci(n, name));
+    let stem = Path::new(name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let loose: Vec<usize> = names.iter().enumerate().filter(|(_, n)| ci(n, &stem)).map(|(i, _)| i).collect();
+    let i = exact.or(if loose.len() == 1 { Some(loose[0]) } else { None })?;
+    kids.into_iter().nth(i)
 }
 
 /// The files of the working copy that the manifest does not know yet.
