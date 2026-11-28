@@ -116,3 +116,23 @@ test('cells and columns', () => {
   assert.deepStrictEqual([...X.savedColumns('title,artist,')], ['title', 'artist']);
   assert.strictEqual(X.columnsIni(['title', 'artist']), 'title,artist,');
 });
+
+test('after writing, the plan compares against the written values', () => {
+  // the write-done message carries the files read again; the dialog must use those
+  const its = [tr('C:\\x\\a.mp3', { title: 'old' })];
+  const T = [['Sti', 'Titel'], ['C:\\x\\a.mp3', 'new']];
+  const p = X.planImport(T, its, false, t);
+  const msg = { tracks: [tr('C:\\x\\a.mp3', { title: 'new' })], errors: [] };
+  X.applyWriteResult(p.rows, msg);
+  const fresh = X.freshTracks(its, msg);
+  assert.strictEqual(fresh[0].fields.title, 'new');
+  assert.strictEqual(p.rows[0].track.fields.title, 'new');
+  assert.strictEqual(X.planImport(T, fresh, false, t).rows[0].status, 'unchanged');
+});
+
+test('two failed files with the same name keep their own reasons', () => {
+  const its = [tr('C:\\x\\a.mp3', { title: 'a' }), tr('C:\\y\\a.mp3', { title: 'b' })];
+  const p = X.planImport([['Sti', 'Titel'], ['C:\\x\\a.mp3', 'A'], ['C:\\y\\a.mp3', 'B']], its, false, t);
+  X.applyWriteResult(p.rows, { tracks: [], errors: [{ file: 'a.mp3', error: 'låst' }, { file: 'a.mp3', error: 'skrivebeskyttet' }] });
+  assert.deepStrictEqual(p.rows.map((r) => r.detail), ['låst', 'skrivebeskyttet']);
+});

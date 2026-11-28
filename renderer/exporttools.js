@@ -153,17 +153,26 @@
   // from: ButtonImportWriteClick
   function applyWriteResult(rows, msg) {
     const saved = new Set((msg?.tracks || []).map((tr) => tr.path.toLowerCase()));
+    const errors = msg?.errors || [];
+    let k = 0; // the errors come in write order, so two files with one name keep their own
     for (const r of rows) {
       if (r.status !== 'change') continue;
       if (saved.has(r.track.path.toLowerCase())) Object.assign(r, { status: 'saved', detail: '' });
       else {
-        const e = (msg?.errors || []).find((x) => sameName(x.file, fileOf(r.track.path)));
+        const e = errors[k] && sameName(errors[k].file, fileOf(r.track.path)) ? errors[k++] : null;
         Object.assign(r, { status: 'failed', detail: e ? e.error : '' });
       }
+      r.track = freshTracks([r.track], msg)[0];
     }
     return rows;
   }
 
+  /** The files as written: 1.2 updated its TAudioInfo in place, here the batch re-reads them. */
+  function freshTracks(list, msg) {
+    const by = new Map((msg?.tracks || []).map((tr) => [tr.path.toLowerCase(), tr]));
+    return list.map((tr) => by.get(tr.path.toLowerCase()) || tr);
+  }
+
   return { FIELD_KEYS, DEFAULT_COLS, columns, cellText, exportTable, savedColumns, columnsIni, mapHeader, planImport,
-    statusText, changeText, summary, writeItems, applyWriteResult };
+    statusText, changeText, summary, writeItems, applyWriteResult, freshTracks };
 });

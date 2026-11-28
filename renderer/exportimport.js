@@ -142,7 +142,11 @@
         q('[data-summary]').textContent = t(F.rsSkriverS, '');
         let msg = null;
         try { msg = await host.write(items); } finally { writing = false; }
-        if (msg) X.applyWriteResult(rows, msg);
+        if (msg) {
+          X.applyWriteResult(rows, msg);
+          all = X.freshTracks(all, msg);
+          subset = X.freshTracks(subset, msg);
+        }
         showRows();
       }
 

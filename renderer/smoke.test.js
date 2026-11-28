@@ -46,3 +46,9 @@ test('the analysis help texts show "&&" as one "&"', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, 'analysis.js'), 'utf8');
   for (const k of ['rsRGHjaelp', 'rsAnalyseHjaelp']) assert.ok(src.includes(`label(t(RS.${k}))`), k);
 });
+
+test('the export/import dialog uses the written files after Skriv tags', () => {
+  // the batch replaces the track objects; old ones made a second import compare against stale values
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, 'exportimport.js'), 'utf8');
+  assert.ok(src.includes('all = X.freshTracks(all, msg)') && src.includes('subset = X.freshTracks(subset, msg)'));
+});
