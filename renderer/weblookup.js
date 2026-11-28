@@ -222,7 +222,7 @@
             const msg = await host.write(batchItems);
             if (msg) {
               ({ saved, failed, skipped } = msg);
-              errors.push(...msg.errors.map((e) => `${base(e.file)}: ${t(e.error)}`));
+              errors.push(...msg.errors.map((e) => `${base(e.file)}: ${I18N.errText(e.error)}`));
               if (saved > 0) changed = true;
             }
           }

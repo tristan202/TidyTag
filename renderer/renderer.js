@@ -834,7 +834,7 @@
     state.message = t(RS.rsDFilerMapperFikDeres, r.restored);
     updateStatus();
     if (r.errors.length) {
-      DIALOG.info(t(RS.rsDFilerMapperFikDeres2, r.restored) + '\n' + r.errors.map((x) => t(x)).join('\n'), t(RS.rsFortrydOmdoebning));
+      DIALOG.info(t(RS.rsDFilerMapperFikDeres2, r.restored) + '\n' + r.errors.map((x) => I18N.errText(x)).join('\n'), t(RS.rsFortrydOmdoebning));
     }
   }
 

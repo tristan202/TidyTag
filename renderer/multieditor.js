@@ -141,7 +141,7 @@
         if (!msg) return;
         status.textContent = (msg.cancelled ? t(RS.rsAfbrudt) : '') + t(RS.rsGemtIDFilerD, msg.saved, msg.skipped, msg.failed);
         if (msg.errors.length) {
-          await DIALOG.info(msg.errors.map((e) => `${e.file}: ${t(e.error)}`).join('\n'), t(RS.rsNogleFilerBlevIkkeGemt));
+          await DIALOG.info(msg.errors.map((e) => `${e.file}: ${I18N.errText(e.error)}`).join('\n'), t(RS.rsNogleFilerBlevIkkeGemt));
         }
       }
       q('[data-apply]').addEventListener('click', apply);

@@ -291,7 +291,8 @@ impl Read for PhoneStream {
                 }
                 self.win = self.phone.read(&self.rel, start, len as usize).map_err(ioerr)?;
                 self.win_start = start;
-                if self.win.is_empty() {
+                // nothing (more) at pos: the file shrank on the phone since it was opened
+                if self.win_start + self.win.len() as i64 <= self.pos {
                     break;
                 }
                 continue;
@@ -918,6 +919,25 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(2100)); // a phone that failed is checked again at most every 2 s
         list_dir(&pp("Music")).unwrap();
         assert!(!m.join("drop.mp3.tidytag-tmp").exists(), "the half temporary file is gone after a listing");
+    }
+
+    /// A file that shrank on the phone after it was opened: the read ends instead of asking for
+    /// the same short window for ever.
+    #[test]
+    fn shrunk_file_does_not_hang_a_read() {
+        let Some((_s, root)) = setup("fsl-shrink") else { return };
+        let f = root.join("Music").join("s.mp3");
+        std::fs::write(&f, pattern(5000, 0)).unwrap();
+        let mut s = open_read(&pp(r"Music\s.mp3")).unwrap();
+        std::fs::write(&f, pattern(100, 0)).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            s.seek(SeekFrom::Start(4000)).unwrap();
+            let mut b = [0u8; 10];
+            let _ = tx.send(s.read(&mut b).map_err(|e| e.to_string()));
+        });
+        let r = rx.recv_timeout(std::time::Duration::from_secs(20)).expect("the read hung");
+        assert!(matches!(r, Ok(0) | Err(_)), "{r:?}");
     }
 
     #[test]

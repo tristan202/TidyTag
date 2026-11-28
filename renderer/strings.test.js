@@ -34,3 +34,10 @@ test('effectiveLanguage follows 1.2', () => {
   assert.strictEqual(I18N.effectiveLanguage('sv', 'da-DK'), 'sv');
   assert.strictEqual(I18N.effectiveLanguage('', 'de-AT'), 'de');
 });
+
+test('errors from Rust ("<text>|<arg>") are formatted', () => {
+  const I = require('./strings.js');
+  assert.strictEqual(I.errText('Telefonen svarede: %s|Bad pathname'), 'Telefonen svarede: Bad pathname');
+  assert.strictEqual(I.errText('a.mp3: Telefonen svarer ikke (%s).|timeout').startsWith('a.mp3: Telefonen svarer ikke (timeout)'), true);
+  assert.strictEqual(I.errText('plain text'), 'plain text');
+});

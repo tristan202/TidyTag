@@ -107,7 +107,7 @@
         busy = false;
         if (msg) {
           const savedPaths = new Set(msg.tracks.map((x) => x.path.toLowerCase()));
-          const failed = new Map(msg.errors.map((e) => [e.file.toLowerCase(), e.error]));
+          const failed = new Map(msg.errors.map((e) => [e.file.toLowerCase(), I18N.errText(e.error)]));
           for (const r of ready) {
             if (savedPaths.has(r.tr.path.toLowerCase())) r.status = 'saved';
             else Object.assign(r, { status: 'failed', detail: failed.get(r.tr.fileName.toLowerCase()) || '' });

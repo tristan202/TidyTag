@@ -150,7 +150,7 @@
         q('[data-file]').title = path;
         q('[data-title]').textContent = t(RS.rsRedigerTagDAfD, index + 1, st.count, baseOf(path));
         const tr = r.track;
-        let info = tr.error ? t(RS.rsFejlVedLaesning) + t(tr.error)
+        let info = tr.error ? t(RS.rsFejlVedLaesning) + I18N.errText(tr.error)
           : t(RS.rsSSDKbitS, tr.codec, LIST.formatDuration(tr.duration), tr.bitrate, tr.sampleRate, tr.channels, tr.tagTypes || t(RS.rsIngenTags));
         if (!TOOLS.canWriteTags(path)) info += t(RS.rsKanIkkeGemmeDenneFiltype);
         q('[data-info]').textContent = info;

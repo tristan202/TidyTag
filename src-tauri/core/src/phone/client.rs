@@ -93,6 +93,27 @@ pub struct Phone {
     sent: AtomicI64,
 }
 
+/// 15 s plus 1 s per 64 KB moved: reqwest's blocking timeout is a deadline for the whole
+/// request, where 1.2's WinInet timeouts were per operation (a big peek on slow Wi-Fi).
+fn timeout_for(bytes: usize) -> Duration {
+    TIMEOUT + Duration::from_secs((bytes / 65536) as u64)
+}
+
+/// The bytes a request moves besides its body: a read's length, a peek's heads and tails
+/// (base64, so 4/3).
+fn expected_bytes(path: &str, query: &[(&str, String)], body: &[u8]) -> usize {
+    match path {
+        "/v1/read" => query.iter().find(|(k, _)| *k == "len").and_then(|(_, v)| v.parse().ok()).unwrap_or(0),
+        "/v1/peek" => serde_json::from_slice::<Value>(body)
+            .map(|j| {
+                let n = j["paths"].as_array().map_or(0, |a| a.len());
+                n * (j["head"].as_u64().unwrap_or(0) + j["tail"].as_u64().unwrap_or(0)) as usize * 4 / 3
+            })
+            .unwrap_or(0),
+        _ => 0,
+    }
+}
+
 fn http_client() -> reqwest::blocking::Client {
     // direct: a proxy must never see local traffic
     reqwest::blocking::Client::builder().no_proxy().connect_timeout(TIMEOUT).timeout(TIMEOUT).build().expect("http client")
@@ -123,7 +144,7 @@ impl Phone {
             url += &format!("{}{k}={}", if i == 0 { '?' } else { '&' }, url_encode(v));
         }
         let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?;
-        let mut req = inner.client.request(method, url);
+        let mut req = inner.client.request(method, url).timeout(timeout_for(body.len() + expected_bytes(path, query, body)));
         req = if self.token.is_empty() { req.header("Content-Type", "application/json") } else { req.header("X-TidyTag-Token", &self.token) };
         if !body.is_empty() {
             req = req.body(body.to_vec());
@@ -373,6 +394,15 @@ mod tests {
         let server = Server::start(&work.join("root"))?;
         let info = discover(1500, DISCOVERY).into_iter().next().expect("no phone found");
         Some((server, info, work))
+    }
+
+    /// reqwest's blocking timeout is a total deadline; 1.2's WinInet ones were per operation, so
+    /// a big read or peek on slow Wi-Fi gets time for its bytes
+    #[test]
+    fn timeout_grows_with_the_bytes() {
+        assert_eq!(timeout_for(0), Duration::from_secs(15));
+        assert_eq!(timeout_for(65536), Duration::from_secs(16));
+        assert!(timeout_for(50 * (65536 + 8192) * 4 / 3) >= Duration::from_secs(15 + 70), "a 50-file peek");
     }
 
     #[test]
