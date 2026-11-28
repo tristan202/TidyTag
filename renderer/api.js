@@ -78,6 +78,11 @@
     phoneDiscover: () => invoke('phone_discover'),
     phonePair: (index, code) => invoke('phone_pair', { index, code }),
     phoneReach: (path) => invoke('phone_reach', { path }),
+    phoneOpenFolder: (caption) => invoke('phone_open_folder', { caption }),
+    phoneDownload: (key, title) => invoke('phone_download', { key, title }),
+    mirrorEnter: (folder) => invoke('mirror_enter', { folder }),
+    mirrorSync: (force) => invoke('mirror_sync', { force }),
+    mirrorRenamed: (log, reverse) => invoke('mirror_renamed', { log, reverse }),
     on: (event, fn) => listen(event, (e) => fn(e.payload)),
     window: () => window.__TAURI__.window.getCurrentWindow(),
   };
