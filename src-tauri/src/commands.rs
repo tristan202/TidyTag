@@ -57,7 +57,10 @@ pub fn settings_erase_section(section: String) -> Result<(), String> {
 // async: drives and folders can be slow (network), so they run off the window's thread
 #[tauri::command]
 pub async fn list_drives() -> Vec<DirEntry> {
-    dirs::list_drives()
+    // the paired phones after the drives, as 1.2's tree
+    let mut v = dirs::list_drives();
+    v.extend(dirs::phone_roots());
+    v
 }
 
 #[tauri::command]

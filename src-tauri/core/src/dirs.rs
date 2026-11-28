@@ -9,6 +9,18 @@ pub struct DirEntry {
     pub name: String,
     pub path: String,
     pub has_children: bool,
+    /// 'drive', 'folder' or 'phone' (the tree's icon)
+    pub kind: &'static str,
+}
+
+/// The paired phones, after the drives in the tree (shown even when they cannot be reached:
+/// the error comes when one is opened).
+// from: TShellTreeView.RefreshPhones
+pub fn phone_roots() -> Vec<DirEntry> {
+    crate::phone::client::paired_names()
+        .into_iter()
+        .map(|n| DirEntry { path: format!("{}{n}", crate::fsl::PHONE_PREFIX), name: n, has_children: true, kind: "phone" })
+        .collect()
 }
 
 /// Subfolders without hidden and system folders (as 1.2's tree), in name order.
@@ -20,6 +32,7 @@ pub fn list_dirs(path: &Path) -> Vec<DirEntry> {
             name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
             has_children: !crate::fsl::visible_dirs(&p).is_empty(),
             path: p.to_string_lossy().into_owned(),
+            kind: "folder",
         })
         .collect();
     v.sort_by_key(|d| d.name.to_lowercase());
@@ -42,7 +55,7 @@ pub fn list_drives() -> Vec<DirEntry> {
             // they are listed without asking them; their folders load when opened
             let kind = unsafe { GetDriveTypeW(wide.as_ptr()) };
             if kind == DRIVE_REMOTE || kind == DRIVE_CDROM {
-                return DirEntry { name: root[..2].to_string(), path: root, has_children: true };
+                return DirEntry { name: root[..2].to_string(), path: root, has_children: true, kind: "drive" };
             }
             let mut label = [0u16; 261];
             let ok = unsafe {
@@ -56,6 +69,7 @@ pub fn list_drives() -> Vec<DirEntry> {
                 name: if label.is_empty() { letter.to_string() } else { format!("{label} ({letter})") },
                 has_children: ok != 0 && !crate::fsl::visible_dirs(Path::new(&root)).is_empty(),
                 path: root,
+                kind: "drive",
             }
         })
         .collect()
@@ -63,12 +77,25 @@ pub fn list_drives() -> Vec<DirEntry> {
 
 #[cfg(not(windows))]
 pub fn list_drives() -> Vec<DirEntry> {
-    vec![DirEntry { name: "/".into(), path: "/".into(), has_children: true }]
+    vec![DirEntry { name: "/".into(), path: "/".into(), has_children: true, kind: "drive" }]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn phone_roots_from_paired() {
+        let _g = crate::phone::testserver::lock();
+        let d = crate::phone::testserver::scratch("roots");
+        std::fs::write(d.join("phones.ini"), "[Phones]\ndev-9=Pixel|10.0.0.5|47100|tok\n").unwrap();
+        crate::phone::client::set_phone_settings_file(Some(d.join("phones.ini")));
+        let r = phone_roots();
+        assert_eq!(r, vec![DirEntry { name: "Pixel".into(), path: r"\\TidyTag-Phone\Pixel".into(), has_children: true, kind: "phone" }]);
+        std::fs::create_dir_all(d.join("sub")).unwrap();
+        assert!(list_dirs(&d).iter().all(|e| e.kind == "folder"));
+        assert!(!list_dirs(&d).is_empty());
+    }
 
     #[test]
     fn lists_visible_subfolders_in_order() {

@@ -75,6 +75,9 @@
     analysisCancel: () => invoke('analysis_cancel'),
     exportTable: (path, format, headers, keys, rows) => invoke('export_table', { path, format, headers, keys, rows }),
     readTable: (path) => invoke('read_table', { path }),
+    phoneDiscover: () => invoke('phone_discover'),
+    phonePair: (index, code) => invoke('phone_pair', { index, code }),
+    phoneReach: (path) => invoke('phone_reach', { path }),
     on: (event, fn) => listen(event, (e) => fn(e.payload)),
     window: () => window.__TAURI__.window.getCurrentWindow(),
   };

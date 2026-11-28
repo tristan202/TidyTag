@@ -12,6 +12,11 @@ pub const PORT2: u16 = 47242;
 
 static LOCK: Mutex<()> = Mutex::new(());
 
+/// For tests that change the phone settings file without a server.
+pub fn lock() -> MutexGuard<'static, ()> {
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub struct Server {
     child: Option<Child>,
     root: PathBuf,
@@ -41,7 +46,7 @@ impl Server {
             eprintln!("TIDYTAG_COMPANION_JAR / TIDYTAG_JAVA not set: phone test skipped");
             return None;
         };
-        let lock = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let lock = lock();
         super::client::set_discovery_port(DISCOVERY);
         let mut s = Server { child: None, root: root.to_path_buf(), jar, java, _lock: lock };
         s.restart_on(PORT);
