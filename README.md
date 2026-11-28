@@ -223,6 +223,10 @@ design is `docs/superpowers/specs/2026-11-26-tidytag-tauri-design.md`.
   ReplayGain*, *Find BPM og toneart* and *Skriv toneart om*. Files are decoded through Windows'
   Media Foundation (WAV and AIFF directly) and measured on several threads, with progress and
   *Annuller*. The numbers are cross-checked against 1.2 (see *Analysis cross-check* below).
+- **Phase 8:** *Eksportér/importér tags...* (Ctrl+Shift+X): export the list to CSV for Excel,
+  CSV, tab text, HTML or XML with chosen columns (byte for byte as 1.2), and import tag values
+  from CSV/TXT/XLSX with a preview before writing. XLSX is read with `calamine`; CSV files saved
+  by older Excel in cp1252 are read too.
 
 **Layout:**
 - `src-tauri/core/`: the engine, without UI. It holds the tag readers ported from the Pascal units,

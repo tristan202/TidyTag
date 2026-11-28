@@ -4,6 +4,7 @@
 mod analysis;
 mod commands;
 mod edit;
+mod exportcmd;
 mod files;
 mod rename;
 mod player;
@@ -127,6 +128,8 @@ fn main() {
             analysis::rg_measure_batch,
             analysis::analyze_batch,
             analysis::analysis_cancel,
+            exportcmd::export_table,
+            exportcmd::read_table,
             rename::mask_fields_cmd,
         ])
         .run(tauri::generate_context!())

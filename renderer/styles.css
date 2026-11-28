@@ -212,6 +212,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 .form-grid.indent { margin-left: 24px; }
 .analysis-dlg .chk-label { white-space: normal; }
 .analysis-progress progress { width: 100%; accent-color: var(--accent); }
+.modal.export-import { width: 860px; max-width: 96vw; height: min(620px, 94vh); overflow: hidden; display: flex; flex-direction: column; gap: 8px; }
+.modal.export-import > * { flex-shrink: 0; }
+.modal.export-import .tab-page:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; }
+.ei-export .ei-left { width: 280px; display: flex; flex-direction: column; gap: 10px; }
+.ei-export .ei-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+/* 47 columns down then across, as 1.2's two-column check list; max-content: the labels' overflow:hidden let rows shrink */
+.ei-export .ei-cols { flex: 1; max-height: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(24, max-content); grid-auto-flow: column; align-content: start; gap: 3px 12px; }
+.ei-import [data-summary] { flex: 1; }
+.ei-import { flex-direction: column; }
+.ei-import .ei-rows { flex: 1; height: auto; min-height: 120px; }
+.ei-import td:nth-child(3) { white-space: normal; }
 .input.num { width: 90px; }
 .check-list { display: flex; flex-direction: column; gap: 3px; max-height: 300px; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; }
 .check-list .chk-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

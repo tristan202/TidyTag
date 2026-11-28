@@ -12,7 +12,7 @@
   // ---------- settings (same file and keys as 1.2) ----------
   const SECTIONS = ['Main', 'Editor', 'View', 'Rename', 'FileToTag', 'RenameMasks', 'FileToTagMasks', 'AddressHistory', 'Favorites',
     'Tracks', 'Cover', 'RenameFolder', 'FolderMasks', 'RenameReplace', 'RenameKeepCase', 'RenameActions', 'SavedRenameMasks',
-    'Player', 'Playlist', 'Players', 'ExtraPlayers', 'Web', 'Analysis'];
+    'Player', 'Playlist', 'Players', 'ExtraPlayers', 'Web', 'Analysis', 'Export', 'Import'];
   const S = {};
   async function loadSettings() {
     await Promise.all(SECTIONS.map(async (sec) => {
@@ -563,6 +563,24 @@
     message: (text) => { state.message = text; updateStatus(); },
     refreshCovers: () => { if (state.folder) showFolderCover(state.folder); showFileCover(); },
   });
+  // ---------- export/import (phase 8) ----------
+  // from: ActExportImportExecute, TargetItems
+  async function exportImport() {
+    if (!SAVE.canStartBatch(state) || !state.items.length) return;
+    const { items, scope } = SAVE.targets(state);
+    await EXPORTIMPORT.open({
+      all: state.items.slice(), subset: items, prefer: scope === 'checked' || items.length > 1,
+      subsetCaption: t(scope === 'checked' ? RS.rsAfkrydsedeFilerD : RS.rsMarkeredeFilerD, items.length),
+      host: {
+        get, save, bool,
+        write: (writeItems) => startWrite(t(MENUDATA.unitRs.exportimportform.rsImporterTags),
+          (id) => API.writeTagsBatch(writeItems, id), { quiet: true }),
+      },
+    });
+    renderRows();
+    selectionChanged();
+  }
+
   // ---------- ReplayGain and BPM/key (phase 7) ----------
   const analysis = ANALYSIS.actions({
     state, requireTargets, startWrite, get, save, bool,
@@ -1460,6 +1478,7 @@
     aAbout: showAbout,
     // phase 6
     aWeb: webLookup,
+    aExport: exportImport,
     aToken: tokenAction,
   };
   const ENABLED = {
@@ -1477,6 +1496,7 @@
     aMoveDown: () => state.sel.size > 0,
     aNewFolder: () => !!state.folder,
     aWeb: () => state.items.length > 0,
+    aExport: () => state.items.length > 0,
   };
   const CHECKED = {
     FActToolsPanel: () => state.view.tools, FActFolders: () => state.view.folders,

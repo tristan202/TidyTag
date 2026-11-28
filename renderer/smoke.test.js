@@ -21,7 +21,7 @@ test('index.html has the app root', () => {
 test('dialogs never use the menu bar\'s data-act attribute', () => {
   // menu.js refreshes every [data-act] in the page as a menu action; a dialog button with it broke saving
   const fs = require('node:fs');
-  for (const f of ['tageditor.js', 'multieditor.js', 'tracktools.js', 'forms.js', 'covers.js', 'dialog.js', 'genres.js', 'player.js', 'weblookup.js', 'analysis.js']) {
+  for (const f of ['tageditor.js', 'multieditor.js', 'tracktools.js', 'forms.js', 'covers.js', 'dialog.js', 'genres.js', 'player.js', 'weblookup.js', 'analysis.js', 'exportimport.js']) {
     assert.ok(!/data-act\b/.test(fs.readFileSync(require('node:path').join(__dirname, f), 'utf8')), f);
   }
 });
@@ -45,4 +45,10 @@ test('the analysis help texts show "&&" as one "&"', () => {
   // 1.2's label captions double '&' ("drum && bass"); the dialog showed both
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, 'analysis.js'), 'utf8');
   for (const k of ['rsRGHjaelp', 'rsAnalyseHjaelp']) assert.ok(src.includes(`label(t(RS.${k}))`), k);
+});
+
+test('the export/import dialog uses the written files after Skriv tags', () => {
+  // the batch replaces the track objects; old ones made a second import compare against stale values
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, 'exportimport.js'), 'utf8');
+  assert.ok(src.includes('all = X.freshTracks(all, msg)') && src.includes('subset = X.freshTracks(subset, msg)'));
 });
