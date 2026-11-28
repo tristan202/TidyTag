@@ -40,3 +40,9 @@ test('the analysis progress window stops with Afbryd, as 1.2', () => {
   const prog = src.slice(src.indexOf('function progress'), src.indexOf('function actions'));
   assert.match(prog, /RS\.rsRGAfbryd/);
 });
+
+test('the analysis help texts show "&&" as one "&"', () => {
+  // 1.2's label captions double '&' ("drum && bass"); the dialog showed both
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, 'analysis.js'), 'utf8');
+  for (const k of ['rsRGHjaelp', 'rsAnalyseHjaelp']) assert.ok(src.includes(`label(t(RS.${k}))`), k);
+});

@@ -33,7 +33,7 @@
         <label class="chk-label"><input type="radio" name="rg" value="1"${album ? ' checked' : ''}> ${esc(t(RS.rsRGSporOgAlbum))}</label>
         <label class="chk-label"><input type="radio" name="rg" value="0"${album ? '' : ' checked'}> ${esc(t(RS.rsRGKunSpor))}</label></fieldset>
       <label class="chk-label"><input type="checkbox" name="skip"${skip ? ' checked' : ''}> ${esc(t(RS.rsRGSpringOver))}</label>
-      <p class="notes">${esc(t(RS.rsRGHjaelp))}</p>`,
+      <p class="notes">${esc(label(t(RS.rsRGHjaelp)))}</p>`,
     (el) => ({ album: el.querySelector('[name="rg"]:checked').value === '1', skip: el.querySelector('[name="skip"]').checked }));
   }
 
@@ -52,7 +52,7 @@
         <label>${esc(t(RS.rsNotation))}</label><select name="not">${options([t(RS.rsNotationMusikalsk), t(RS.rsNotationCamelot), t(RS.rsNotationOpenKey)], clamp(o.notation))}</select>
       </div>
       <label class="chk-label"><input type="checkbox" name="skip"${o.skip ? ' checked' : ''}> ${esc(t(RS.rsAnalyseSpringOver))}</label>
-      <p class="notes">${esc(t(RS.rsAnalyseHjaelp))}</p>`,
+      <p class="notes">${esc(label(t(RS.rsAnalyseHjaelp)))}</p>`,
     (el) => {
       const v = (n) => el.querySelector(`[name="${n}"]`);
       if (!v('bpm').checked && !v('key').checked) return undefined;
