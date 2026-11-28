@@ -18,7 +18,11 @@
   /** Rust errors are "<text>|<arg>|...". */
   const errText = (e, t) => { const [s, ...a] = String(e).split('|'); return t(s, ...a); };
 
-  return { PREFIX, isPhonePath, caption, errText };
+  /** The folder to open at start: never a phone folder (1.2: the phone may be away). */
+  // from: LoadSettings
+  const startFolder = (p) => (isPhonePath(p) ? '' : p || '');
+
+  return { PREFIX, isPhonePath, caption, errText, startFolder };
 });
 
 (function () {

@@ -1634,7 +1634,7 @@
     $('#address').addEventListener('change', (e) => { if (state.history.includes(e.target.value)) navigate(e.target.value); });
     TREE.onPhoneError = phoneError;
     await TREE.init($('#tree'), (path) => navigate(path, { fromTree: true }));
-    const last = get('Main', 'FixedStartFolder', '0') === '1' && get('Main', 'StartFolder') ? get('Main', 'StartFolder') : get('Main', 'LastFolder');
+    const last = PHONE.startFolder(get('Main', 'FixedStartFolder', '0') === '1' && get('Main', 'StartFolder') ? get('Main', 'StartFolder') : get('Main', 'LastFolder'));
     const given = await API.startPaths(); // from Explorer's "Åbn i TidyTag"
     if (given.length) openPaths(given);
     else if (last) navigate(last);

@@ -23,3 +23,10 @@ test('errors from Rust are formatted', () => {
   assert.strictEqual(PHONE.errText('Telefonen svarede: %s|Bad pathname', t), 'Telefonen svarede: Bad pathname');
   assert.strictEqual(PHONE.errText('plain', t), 'plain');
 });
+
+// from: LoadSettings — a phone folder is not reopened at start (the phone may be away)
+test('never start in a phone folder', () => {
+  assert.strictEqual(PHONE.startFolder('\\\\TidyTag-Phone\\Pixel\\Music'), '');
+  assert.strictEqual(PHONE.startFolder('C:\\Musik'), 'C:\\Musik');
+  assert.strictEqual(PHONE.startFolder(''), '');
+});
