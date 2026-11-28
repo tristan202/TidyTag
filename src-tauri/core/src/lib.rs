@@ -5,6 +5,7 @@ pub mod cover;
 pub mod decode;
 pub mod dirs;
 pub mod dump;
+pub mod export;
 pub mod filename_tags;
 pub mod fileops;
 pub mod fileio;
