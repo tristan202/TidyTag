@@ -377,6 +377,15 @@ pub fn pair(info: &PhoneInfo, code: &str) -> Option<String> {
 // from: SavePairedPhone
 pub fn save_paired(info: &PhoneInfo, token: &str) {
     if let Ok(mut ini) = crate::settings::Ini::load(&settings_file()) {
+        // the tree finds a phone by name: an older entry with this name (another id) goes
+        let same = |k: &str, v: &str| k != info.id && v.split('|').next().unwrap_or("").eq_ignore_ascii_case(&info.name);
+        if ini.section(SECTION).iter().any(|(k, v)| same(k, v)) {
+            let keep: Vec<(String, String)> = ini.section(SECTION).into_iter().filter(|(k, v)| !same(k, v)).collect();
+            ini.erase_section(SECTION);
+            for (k, v) in keep {
+                ini.set(SECTION, &k, &v);
+            }
+        }
         ini.set(SECTION, &info.id, &format!("{}|{}|{}|{token}", info.name, info.host, info.port));
         let _ = ini.save();
     }
@@ -437,8 +446,8 @@ mod tests {
     fn setup(name: &str) -> Option<(Server, PhoneInfo, std::path::PathBuf)> {
         let work = scratch(name);
         write_pattern(&work.join("root").join("Music").join("a.mp3"), 5000);
+        let server = Server::start(&work.join("root"))?; // holds the test lock before the shared settings file changes
         set_phone_settings_file(Some(work.join("phones.ini"))); // never the user's tidytag.ini
-        let server = Server::start(&work.join("root"))?;
         let info = discover(1500, DISCOVERY).into_iter().next().expect("no phone found");
         Some((server, info, work))
     }
@@ -467,6 +476,23 @@ mod tests {
         assert!(!t.contains(&std::net::Ipv4Addr::new(192, 168, 1, 0)) && !t.contains(&std::net::Ipv4Addr::new(192, 168, 1, 255)));
         assert!(sweep_targets(std::net::Ipv4Addr::new(169, 254, 83, 107)).is_empty(), "no sweep on link-local");
         assert!(sweep_targets(std::net::Ipv4Addr::new(8, 8, 8, 8)).is_empty(), "only private nets");
+    }
+
+    /// The tree opens a phone by name, so a second entry with the same name (a new device id)
+    /// could never be used: pairing again replaces it
+    #[test]
+    fn save_paired_replaces_a_same_name_phone() {
+        let _l = crate::phone::testserver::lock();
+        let work = scratch("samename");
+        set_phone_settings_file(Some(work.join("phones.ini"))); // never the user's tidytag.ini
+        let at = |id: &str, name: &str| PhoneInfo { id: id.into(), name: name.into(), host: "10.0.0.5".into(), port: 47100 };
+        save_paired(&at("old", "Pixel"), "t1");
+        save_paired(&at("new", "pixel"), "t2");
+        save_paired(&at("x", "Other"), "t3");
+        let ids = || read_paired().into_iter().map(|(i, _)| i.id).collect::<Vec<_>>();
+        assert_eq!(ids(), vec!["new", "x"]);
+        forget("PIXEL");
+        assert_eq!(ids(), vec!["x"], "removing one name leaves the other phones");
     }
 
     /// The phone lists pairings by this name, so it says which program paired

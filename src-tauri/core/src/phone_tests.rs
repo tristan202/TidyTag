@@ -17,8 +17,8 @@ fn setup(name: &str) -> Option<(Server, PathBuf, PathBuf)> {
     let root = work.join("root");
     std::fs::create_dir_all(root.join("Music")).unwrap();
     std::fs::create_dir_all(work.join("local")).unwrap();
+    let server = Server::start(&root)?; // holds the test lock before the shared settings file changes
     set_phone_settings_file(Some(work.join("phones.ini")));
-    let server = Server::start(&root)?;
     let info = discover(1500, DISCOVERY).into_iter().find(|i| i.port == PORT).expect("no phone");
     save_paired(&info, "tok");
     reset_phones();
