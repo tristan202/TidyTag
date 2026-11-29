@@ -1,9 +1,10 @@
 # TidyTag
 
-A tag editor and music organizer for Windows, written in Lazarus / Free Pascal. It is inspired by
-the feature set of Tag&Rename 3.9.15, which is no longer maintained. TidyTag is an independent
-clean-room implementation that contains no code or artwork from Tag&Rename, and it is not affiliated
-with Softpointer. See [docs/missing-features.md](docs/missing-features.md) for how the two compare.
+A tag editor and music organizer for Windows, built with Tauri 2 (Rust and plain JavaScript). It
+is inspired by the feature set of Tag&Rename 3.9.15, which is no longer maintained. TidyTag is an
+independent clean-room implementation that contains no code or artwork from Tag&Rename, and it is
+not affiliated with Softpointer. See [docs/missing-features.md](docs/missing-features.md) for how
+the two compare.
 
 The user interface is available in English, Danish, German, French, Italian, Swedish and Spanish.
 The source code comments are in English; the source language of the UI texts is Danish (see
@@ -11,13 +12,16 @@ The source code comments are in English; the source language of the UI texts is 
 
 ## Download
 Get the latest version from [Releases](https://github.com/tristan202/TidyTag/releases):
-- `TidyTag-<version>-setup.exe` installs TidyTag (for you only, or for all users) with a Start menu
-  entry and an uninstaller.
+- `TidyTag-<version>-setup.exe` installs TidyTag for you (no administrator rights) in
+  `%LOCALAPPDATA%\Programs\TidyTag`, with a Start menu entry, "Open in TidyTag" in Explorer and an
+  uninstaller. It replaces TidyTag 1.x: the old version is removed first, and its settings are kept.
 - `TidyTag-<version>-portable.zip` runs without installation: unpack it anywhere and start
   `TidyTag.exe`.
 
-Settings are kept in `%LOCALAPPDATA%\TidyTag` in both cases. The program is not code-signed, so
-Windows SmartScreen may warn about an unknown publisher the first time.
+Settings are kept in `%LOCALAPPDATA%\TidyTag` in both cases, and neither the setup nor the
+uninstaller deletes them. The program is not code-signed, so Windows SmartScreen may warn about an
+unknown publisher the first time. TidyTag needs Microsoft Edge WebView2, which Windows 10 and 11
+normally have; the setup installs it if it is missing.
 
 ## Features
 
@@ -158,146 +162,49 @@ temporary file replaces the original.
 
 ## Requirements
 - Windows 10 or 11, 64-bit. Windows "N" editions need the Media Feature Pack for ReplayGain
-  measurement of compressed formats.
-- To build: [Lazarus](https://www.lazarus-ide.org/) 4.x with Free Pascal 3.2.2 (64-bit).
+  measurement and playback of compressed formats.
+- To build: [Node.js](https://nodejs.org/) and [Rust](https://rustup.rs/) (MSVC toolchain).
 
 ## Building
-```
-C:\lazarus\lazbuild.exe TidyTag.lpi
-```
-The result is `bin\TidyTag.exe`. The project can also be opened in the Lazarus IDE (`TidyTag.lpi`).
-The program finds its `languages\` folder next to the exe or in `..\languages`.
-
-Note: `lazbuild` does not rebuild a form when only its `.lfm` file has changed. Save the matching
-`.pas` file as well.
-
-The toolbar icons are linked from the precompiled `res\icons.res`. After changing `res\icons.rc` or the
-PNG files in `res\icons`, run `powershell -ExecutionPolicy Bypass -File tools\make-icons-res.ps1`
-(FPC 3.2.2 cannot compile `.rc` files when the project path contains spaces).
-
-### TidyTag 2 (in progress)
-TidyTag 2 is the same program rebuilt with Tauri 2, with the look of the owner's other apps. The
-design is `docs/superpowers/specs/2026-11-26-tidytag-tauri-design.md`.
-
-**Done so far:**
-- **Phase 1:** the window, folders, file list and reading tags in every format.
-- **Phase 2:** writing tags in every format. The *Multi-fil-tag-editor* tab can now save. The
-  writers are ports of 1.2's, and every file they write is byte for byte what 1.2 writes for the
-  same edit.
-- **Phase 3:** the editing tools:
-  - the tag editor (*Rediger tag*, Enter or a double-click) and *Rediger flere filer*;
-  - copy and paste of tags, the field tools and the artist name tools;
-  - *Spornumre*, MP3 tag sync and *Fjern tags*;
-  - the cover tools, and pictures dragged onto the cover panels.
-
-  Removing tags is also byte for byte what 1.2 does.
-- **Phase 4:** renaming:
-  - files from tags (the *Omdøb filer* tab and its preview dialog);
-  - tags from the file name (the tab and its preview dialog);
-  - folders from tags;
-  - one file or folder by hand (F6);
-  - rename actions, word replacements and the mask editor;
-  - undo (Ctrl+Z).
-
-  The rename engine gives the same names as 1.2 for every case in the rename cross-check. One
-  difference is deliberate: 1.2 turns characters outside Windows-1252 (such as 漢字) into `?` and
-  then cannot rename the file, while 2.0 keeps them.
-- **Phase 5:** file operations:
-  - the Recycle Bin, copy/move to a folder, new folder, deleting folder covers;
-  - *Skift filtype* (`.mp4 → .m4a` and so on), which Ctrl+Z undoes;
-  - the filter row, *Find / filtrér*, hiding files, manual and random order, fitting the columns;
-  - playlists, the built-in player (Media Foundation) and *Afspil med*;
-  - *Vis i Stifinder*, *Egenskaber*, *Seneste mapper*, and expanding and collapsing the tree;
-  - *Åbn i TidyTag* from Explorer (single instance), the genre list, *Tastaturgenveje* and *Om
-    TidyTag*.
-
-  `tidytag.exe --explorer-menu=on|off` sets up or removes the Explorer menu (the installer's
-  switch). Only a release build refreshes the menu at start, so a dev build never takes over the
-  menu of an installed TidyTag.
-- **Phase 6:** *Web-opslag* on MusicBrainz and Discogs (one album, one song, or several albums or
-  songs in a batch), pairing the files with the release's tracks, the front cover in the files
-  or as folder.jpg, and *Discogs-token...*. The parsers are tested offline on 1.2's own JSON from
-  `tools\webtest.lpr`. A live search can be tried by hand with
-  `cargo test -p tidytag-core --lib live_musicbrainz_search -- --ignored`.
-- **Phase 7:** *Beregn ReplayGain* (track and album gain, ReplayGain 2.0 at -18 LUFS), *Fjern
-  ReplayGain*, *Find BPM og toneart* and *Skriv toneart om*. Files are decoded through Windows'
-  Media Foundation (WAV and AIFF directly) and measured on several threads, with progress and
-  *Annuller*. The numbers are cross-checked against 1.2 (see *Analysis cross-check* below).
-- **Phase 8:** *Eksportér/importér tags...* (Ctrl+Shift+X): export the list to CSV for Excel,
-  CSV, tab text, HTML or XML with chosen columns (byte for byte as 1.2), and import tag values
-  from CSV/TXT/XLSX with a preview before writing. XLSX is read with `calamine`; CSV files saved
-  by older Excel in cp1252 are read too.
-- **Phase 9a:** phones with TidyTag Companion over Wi-Fi: *Tilføj telefon...* pairs a phone, which
-  then shows in the folder tree; its files are read, tagged, renamed and trashed in place through
-  the file layer (`core/src/fsl.rs`), as 1.2's `filelayer.pas`. Actions that only work on the PC
-  say so on a phone folder.
-- **Phase 9b:** phones over USB without the app (*Åbn mappe på telefon...*), as 1.2's
-  `phonesync.pas`: the folder is copied to a working copy under `%LOCALAPPDATA%\TidyTag\Phone`,
-  and changes, renames and moves are sent back through the Windows shell (`IFileOperation`) every
-  two seconds, when the folder is left and before TidyTag closes. The working copy's
-  `.tidytag-phone.txt` has 1.2's format, so a working copy made by 1.2 opens in 2.0. Code in
-  `core/src/phone/usb/`; the tests use ordinary folders as the "phone".
-
-**Layout:**
-- `src-tauri/core/`: the engine, without UI. It holds the tag readers ported from the Pascal units,
-  the folder scan, and the settings file.
-- `src-tauri/src/`: the Tauri commands.
-- `renderer/`: plain JavaScript, no framework.
-
-**Running it.** It needs Node.js and Rust:
 ```
 npm install
 npm start
 ```
-For trying it out, point it at a copy of the settings file instead of the real one:
+`npm start` runs a development build. To try it out without touching your real settings, point it
+at a copy of the settings file:
 ```
 $env:TIDYTAG_INI = "$env:TEMP\tidytag-dev.ini"; npm start
 ```
+A development build never changes the Explorer menu: only an installed (release) TidyTag does.
+`npm run dist` makes the release build and the installer in `src-tauri\target\release\bundle\nsis\`.
 
-**Tests:**
+**Layout:**
+- `src-tauri/core/`: the engine, without UI: tag readers and writers, rename, export/import,
+  ReplayGain and BPM/key, phones, the settings file.
+- `src-tauri/src/`: the Tauri commands and Windows shell integration.
+- `renderer/`: plain JavaScript, no framework or bundler. `menudata.js` holds the menus, actions and
+  texts taken from 1.2; `strings.js` is generated (see [Translations](#translations)).
+- `installer/`: the NSIS template (Tauri's own, changed to install into `Programs\TidyTag` and never
+  to delete settings), the hooks that replace 1.x, and the Danish texts for Tauri's own pages.
+
+## Tests
 ```
 npm test
 cd src-tauri; cargo test --workspace
 ```
+The Rust tests are ports of 1.2's test tools (`tagtest`, `renametest`, `tooltest`, `bpmtest`,
+`rgtest`, `exporttest`, `webtest`, `phoneclienttest`, `filelayertest`, `phonetest`). They work on
+**copies** in the user's Temp folder. A live MusicBrainz search can be tried by hand with
+`cargo test -p tidytag-core --lib live_musicbrainz_search -- --ignored`.
 
-**Cross-check against 1.2.** This compares 2.0's reading with 1.2's:
-1. Build 1.2's `bin\tagdump.exe` and `bin\tagset.exe` (see *Development and test tools*).
-2. Make a test corpus of **copies**:
-   ```
-   powershell -File tools\make-corpus.ps1 -Source <folders with music>
-   ```
-3. Run the cross-check:
-   ```
-   $env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --test golden
-   ```
-
-Every file must read the same as in 1.2's `tagdump --json`.
-
-**Write cross-check.** After the corpus is made, let 1.2 run tagtest's three write scenarios on every
-file and then *Fjern tags* (step `s3`). Then compare 2.0's result byte for byte after each step:
+**Cross-checks against 1.2.** TidyTag 2 was checked against 1.2 on a corpus of copied music files:
+reading (`golden`), writing byte for byte (`golden_write`), renaming (`golden_rename`) and
+ReplayGain/BPM/key (`golden_analysis`). The corpus is made by 1.2's tools and the scripts
+`tools\make-*corpus.ps1` from git tag `1.2.0`. With a corpus in place the checks run with
 ```
-powershell -File tools\make-write-corpus.ps1
-$env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --test golden_write
+$env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --test golden --test golden_write --test golden_rename --test golden_analysis
 ```
-`TIDYTAG_ONLY=mp3,flac` limits the run to some extensions. Both `bin\tagset.exe` (1.2) and
-`cargo run -p tidytag-core --bin tagset` (2.0) take `--scenario N <file>`, `--remove <file>` and
-`field=value` arguments.
-
-**Rename cross-check.** 1.2's `bin\renamedump.exe` writes what its rename engine makes of every
-corpus file (file and folder masks in all case modes, and tags from file name). 2.0 must give the
-same:
-```
-powershell -File tools\make-rename-corpus.ps1
-$env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --test golden_rename
-```
-
-**Analysis cross-check.** 1.2's `bin\analysisdump.exe` (from `tools\analysisdump.lpr`) measures every
-corpus file: loudness, track gain and peak, BPM, steadiness and key, plus the album values over
-all files. 2.0 must give the same:
-```
-powershell -File tools\make-analysis-corpus.ps1
-$env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --test golden_analysis
-```
+Without `TIDYTAG_CORPUS` they are skipped.
 
 **Phone tests.** They run against the Companion's desktop jar, which serves a folder like a phone
 (build it with `companion\gradlew.bat -p companion :core:desktopJar` and JDK 17). Without the two
@@ -308,11 +215,6 @@ $env:TIDYTAG_COMPANION_JAR = "companion\core\build\libs\companion-desktop.jar"
 $env:TIDYTAG_JAVA = "$env:LOCALAPPDATA\TidyTagBuildTools\jdk17\bin\java.exe"
 cd src-tauri; cargo test -p tidytag-core phone
 ```
-
-**Generated files.** `renderer/strings.js` comes from `languages/src/translations.json`, and
-`renderer/menudata.js` comes from 1.2's menus and texts in `src/mainform.pas` and the dialog units.
-Regenerate them with
-`python tools\mkstrings.py` and `python tools\mkmenu.py`.
 
 ### TidyTag Companion (Android app)
 The app is in `companion\`. It needs JDK 17 and the Android SDK (platform 35, build-tools 35):
@@ -330,135 +232,35 @@ The app screen is built in code in `companion\app\...\MainActivity.kt`; colours 
 fr, it, sv); `res\xml\locales_config.xml` lists them for Android's per-app language setting.
 
 ## Making a release
-1. Set the new version in Lazarus under *Project > Project Options > Version Info* (the numbers and
-   the *Product version* string must match), or edit `VersionInfo` in `TidyTag.lpi`.
-2. Run `powershell -ExecutionPolicy Bypass -File tools\make-release.ps1`. It builds the optimized
-   *Release* build mode, the installer with [Inno Setup 6](https://jrsoftware.org/isinfo.php)
-   (`installer/tidytag.iss`), a portable zip and the signed companion APK
+1. Set the new version in `package.json` and `src-tauri\Cargo.toml` (they must match).
+2. Run `powershell -ExecutionPolicy Bypass -File tools\make-release.ps1`. It builds the release, the
+   installer (`TidyTag-<version>-setup.exe`), a portable zip and the signed companion APK
    (`TidyTag-Companion-<version>.apk`), and prints their SHA-256 checksums. The files end up in
-   `release\`.
+   `release\`. `-NoApk` skips the Android app.
    - The APK is signed with the key in `%USERPROFILE%\.tidytag` (`release.jks` and
      `release.properties`, never in the repository). Create it once with
      `powershell -ExecutionPolicy Bypass -File tools\make-key.ps1`, which asks for the password.
      Without it the script makes a debug-signed APK. Back up the key and its password: updates to
      an installed app must be signed with the same key.
-3. On GitHub: *Releases > Draft a new release*, create the tag (e.g. `1.2.0`), attach the three files
+3. On GitHub: *Releases > Draft a new release*, create the tag (e.g. `2.0.0`), attach the three files
    and publish.
 
-## Development and test tools
-The console tools in `tools\` are built with the Free Pascal compiler directly (create `lib\tools`
-first; the compiler does not create its output folder):
-```
-mkdir lib\tools
-C:\lazarus\fpc\3.2.2\bin\x86_64-win64\fpc.exe -Mobjfpc -Sh -Fusrc -FUlib\tools -FEbin tools\tagtest.lpr
-```
-
-| Tool | Purpose |
-|---|---|
-| `tagdump` | Prints the tags of files or folders: `bin\tagdump.exe "D:\Music\Album" -r` |
-| `tagtest` | Write test. It works on **copies** in a test folder and checks fields, pictures, tag removal and that the audio data is unchanged: `bin\tagtest.exe C:\Temp\tagtest song.mp3 song.flac`. With `-phone companion-desktop.jar java.exe` at the end every check runs on phone paths. |
-| `renametest` | Renaming of files and folders, tags from file names, track numbers (creates empty test files): `bin\renametest.exe C:\Temp\renametest`; with `-phone companion-desktop.jar java.exe` after the folder the disk part runs on phone paths, plus the trash and PC/phone checks. |
-| `tooltest` | Field tools, ID3 sync, Recycle Bin (puts one tiny test file in the Recycle Bin): `bin\tooltest.exe C:\Temp\tt song.mp3` |
-| `bpmtest` | Tempo and key: notation checks and synthetic tracks with a known tempo and key; with files or folders given, analyses them (several threads, only reads) and compares with the BPM and key in their tags: `binpmtest.exe C:\Temppm D:\Music` |
-| `phoneclienttest` | Phone client against the companion's desktop jar: discovery, pairing, list/read/write, batch head/tail read, finding a phone again on a new port: `bin\phoneclienttest.exe C:\Temp\pc companion-desktop.jar java.exe` |
-| `filelayertest` | File layer on phone paths: reads across blocks, in-place writes, a rewrite that does not send the audio, cache freshness, renames, file dates, a connection lost mid-rewrite, code pages: `bin\filelayertest.exe C:\Temp\fl companion-desktop.jar java.exe` |
-| `phonetest` | Phone sync with an ordinary folder standing in for the phone: download, changed file, renames, folder renames, moves, new and deleted files, renamed root: `bin\phonetest.exe C:\Temp\ph song.mp3 song.flac` |
-| `rgtest` | ReplayGain: EBU Tech 3341 test signals written as WAV/AIFF and measured directly and through Media Foundation, plus measurement of given files: `bin\rgtest.exe C:\Temp\rg song.flac` |
-| `exporttest` | Export and import |
-| `webtest` | Offline test of MusicBrainz responses and track matching |
-| `mbtest`, `dgtest` | Live MusicBrainz search (`bin\mbtest.exe "Gasolin'" "Gas 5"`) and Discogs release (`bin\dgtest.exe 249504`) |
-| `tagset` | Set fields from the command line: `bin\tagset.exe song.mp3 artist=X album=Y track=1` |
-| `icon_cut.py` | Rebuilds `TidyTag.ico` from the logo artwork (needs Pillow and numpy) |
-
-The program itself has two developer switches:
-```
-bin\TidyTag.exe --layoutcheck C:\Temp\layout.txt
-bin\TidyTag.exe --selftest C:\Temp\copies\album C:\Temp\selftest.txt
-```
-- `--layoutcheck` creates every window and dialog in the current language and reports texts that do
-  not fit, overlap or stick out. To check a language, set `Language=xx` under `[Main]` in the
-  settings file first.
-- `--selftest` runs the main window's tools (field tools, covers, a rename action with undo,
-  ReplayGain, remove tags, copy/move) without dialogs and writes the fields after each step to the
-  report. Use a folder with **copies** of music files.
-
 ## Translations
-The UI texts in the source are Danish. Texts in code are `resourcestring`s; form texts come from the
-`.lfm` files. `languages\src\translations.json` is the source of the translations
-(`{Danish text: {language: text}}`). After changing texts or translations:
+The UI texts in the source are Danish. `languages\src\translations.json` holds the translations
+(`{Danish text: {language: text}}`). After adding or changing texts there, run
 ```
-C:\lazarus\lazbuild.exe TidyTag.lpi
-python tools\mkpot.py
+python tools\mkstrings.py
 ```
-`mkpot.py` builds `languages\TidyTag.pot` from the compiler's `.rsj` files and the forms, and writes
-`languages\TidyTag.<lang>.po` (format codes such as `%d`/`%s` are checked).
-`python tools\addtranslations.py new.json` merges new translations and lists missing ones.
+which writes `renderer\strings.js`. `npm test` checks that every text has all seven languages.
 
-To add a language, add its code in `src\language.pas`, add translations to the JSON file, and copy
-`lclstrconsts.<lang>.po` from `C:\lazarus\lcl\languages` (the LCL's dialog buttons).
-
-## Project structure
-| File | Contents |
-|---|---|
-| `src/audiotypes.pas` | `TAudioInfo`, the format-independent result; field list and helpers |
-| `src/audiotags.pas` | Picks the reader by file extension |
-| `src/mp3reader.pas` | ID3v2/ID3v1 and MPEG audio info |
-| `src/vorbisreader.pas` | FLAC and Ogg (Vorbis/Opus/FLAC) |
-| `src/mp4reader.pas` | MP4/M4A atoms |
-| `src/wavreader.pas`, `src/wavwriter.pas` | WAV/AIFF chunks: audio info, ID3 chunk, LIST/INFO |
-| `src/apetag.pas`, `src/apereader.pas` | APEv2 tags; audio info for APE/WavPack/Musepack/OptimFROG |
-| `src/asfreader.pas`, `src/asfwriter.pas` | WMA/ASF header objects |
-| `src/tagutils.pas` | Byte helpers, text decoding, ID3 genre list |
-| `src/scanthread.pas` | Background thread: find files and read tags |
-| `src/tagwriter.pas` | Picks the writer by file extension, optionally keeps the timestamp |
-| `src/id3writer.pas` | ID3v2 (+ ID3v1) for MP3 |
-| `src/flacwriter.pas` | FLAC metadata blocks and Vorbis comments |
-| `src/mp4writer.pas` | MP4 atom tree, `ilst`, chunk offsets |
-| `src/oggwriter.pas` | Ogg Vorbis/Opus: comment packet, new paging, CRC |
-| `src/musicanalysis.pas` | Tempo (onset envelope, autocorrelation, beat folding) and key (pitch-class profile) detection |
-| `src/workbatch.pas` | Runs one job per file on several threads (ReplayGain, BPM/key) |
-| `src/phoneclient.pas` | TidyTag Companion protocol client: HTTP with the pairing token, UDP discovery, paired phones in the settings |
-| `src/filelayer.pas` | One way to open and change files for local paths and `\\TidyTag-Phone\<phone>\...` paths |
-| `src/phonetree.pas` | The folder tree with paired phones beside the drives |
-| `companion/` | TidyTag Companion: `core` (Kotlin server, protocol, storage rules) and `app` (Android) |
-| `src/phonesync.pas` | Phone folders (MTP): working copy, manifest, sending changes back with IFileOperation |
-| `src/shellintegration.pas` | Explorer context menu entries, hand-over of paths to a running TidyTag |
-| `src/batchwrite.pas` | Saves selected fields/cover in one file (tabs, paste tag, drag and drop) |
-| `src/tagremove.pas` | Remove tags |
-| `src/id3sync.pas` | ID3v1 ↔ ID3v2 sync |
-| `src/fieldtools.pas` | Swap/copy fields, clean spaces, name tools (planned per file) |
-| `src/fileops.pas` | Recycle Bin, copy/move files |
-| `src/coverimage.pas` | Cover resizing |
-| `src/loudness.pas` | Loudness meter for ReplayGain 2.0 (BS.1770-4 K-weighting, gating) |
-| `src/audiodecode.pas`, `src/mfdecode.pas` | Decoding to PCM: WAV/AIFF directly, everything else through Windows Media Foundation |
-| `src/replaygain.pas` | Measures many files on threads; track and album values |
-| `src/renamecore.pas` | Mask → file/folder name, sanitizing, plan/execute/undo |
-| `src/filenametags.pas` | File name → tags (mask matching) |
-| `src/trackcore.pas` | Track numbers: format and number |
-| `src/trackmatch.pas` | Matching files to release tracks, filling fields |
-| `src/musicbrainz.pas` | HTTP (WinInet), MusicBrainz search/release, Cover Art Archive |
-| `src/discogs.pas` | Discogs search/release/picture (same data structures as MusicBrainz) |
-| `src/exportimport.pas` | Export (CSV/TXT/HTML/XML), CSV/XLSX reading, import plan |
-| `src/settingsfile.pas` | Location of the settings file (and moving settings from the old TagKlon name) |
-| `src/appsettings.pas` | Mask history, word replacements, rename actions |
-| `src/progoptions.pas` | Options from the Settings dialog: file list look, start folder, genres, players, playlists |
-| `src/language.pas` | Language choice and loading of `.po` files (LCLTranslator) |
-| `src/layoutfit.pas` | Makes room for longer translated texts when a window is shown |
-| `src/layoutcheck.pas` | The `--layoutcheck` developer check |
-| `src/mainform.pas/.lfm` | Main window (menu and toolbar are built in code from one action table) |
-| `src/tageditform.pas/.lfm` | Tag editor for one file |
-| `src/multieditform.pas/.lfm` | Multi-file editor dialog |
-| `src/renameform.pas/.lfm` | Rename files / rename folders dialog |
-| `src/filetotagform.pas/.lfm` | Tags from file name dialog |
-| `src/tracktoolsform.pas/.lfm` | Track numbers dialog |
-| `src/weblookupform.pas/.lfm` | Web lookup dialog (MusicBrainz/Discogs) |
-| `src/exportimportform.pas/.lfm` | Export/import dialog |
-| `src/tooldialogs.pas` | Dialogs built in code: field choice, word replacements, rename actions, mask editor, ReplayGain |
-| `languages/` | `TidyTag.pot`, `TidyTag.<lang>.po`, `lclstrconsts.<lang>.po`, `src/translations.json` |
-| `tools/` | Test and helper tools (see above) |
-| `res/icons/`, `res/icons.rc` | Toolbar icons (Lazarus general_purpose set by Roland Hahn, CC0) |
-| `TidyTag.ico`, `res/logo/tidytag.png` | Program icon |
-| `docs/` | [Feature overview](docs/feature-overview.md) of Tag&Rename and the [list of its features and their state in TidyTag](docs/missing-features.md) |
+## History
+TidyTag 1.x was written in Lazarus / Free Pascal (git tag `1.2.0` has its source). Version 2.0 is
+the same program rebuilt with Tauri, so it looks like the owner's other apps: the readers and
+writers, the rename engine, ReplayGain and BPM/key, export/import and the phone support are ports
+of the Pascal units, checked against 1.2 on the corpus above. 2.0 uses the same settings file, so
+settings, masks, rename actions, word replacements, the Discogs token and paired phones carry over.
+One difference is deliberate: 1.2 turned characters outside Windows-1252 (such as 漢字) into `?` in
+new file names and then could not rename the file, while 2.0 keeps them.
 
 ## License
 Copyright (C) 2026 tristan202
@@ -467,8 +269,8 @@ TidyTag is free software: you can redistribute it and/or modify it under the ter
 [GNU General Public License version 3](LICENSE) or (at your option) any later version. It is
 distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; see the license for details.
 
-Third-party parts: the Lazarus Component Library (modified LGPL with a static linking exception)
-and the toolbar icons from the Lazarus general_purpose set by Roland Hahn (CC0 1.0).
+Third-party parts: [Tauri](https://tauri.app/) and the Rust crates listed in `src-tauri\Cargo.lock`
+(MIT/Apache-2.0 and similar licences).
 
 ## Roadmap
 1. Rating (POPM) and more picture types in the editor

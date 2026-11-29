@@ -126,7 +126,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 #folderbar .ic { width: 24px; height: 22px; }
 #folderbar .ic svg { width: 15px; height: 15px; }
 #tree { flex: 1; overflow: auto; padding: 2px 6px 10px; outline: none; user-select: none; }
-.tnode { display: flex; align-items: center; gap: 4px; height: 24px; padding-right: 8px; border-radius: var(--radius-sm); white-space: nowrap; cursor: default; }
+.tnode { display: flex; align-items: center; gap: 4px; height: var(--row, 24px); padding-right: 8px; border-radius: var(--radius-sm); white-space: nowrap; cursor: default; }
 .tnode:hover { background: #191c2a; }
 .tnode.sel { background: var(--raised); }
 #tree:focus .tnode.sel { background: var(--sel); }
@@ -156,6 +156,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 .cell.chk { text-align: center; cursor: pointer; color: var(--muted); }
 .row.checked .cell.chk { color: var(--accent); }
 .cell.err { color: var(--danger); }
+.cell.mark-low { color: var(--danger); }
+.cell.mark-nov1 { color: var(--warn); }
+#list.grid-lines .row { border-bottom: 1px solid var(--border); box-sizing: border-box; }
+#list.grid-lines .cell { height: 100%; line-height: calc(var(--row) - 1px); border-right: 1px solid var(--border); box-sizing: border-box; }
 .list-msg { position: absolute; top: 60px; left: 0; right: 0; text-align: center; color: var(--muted); }
 
 /* ---------- status bar ---------- */
@@ -244,6 +248,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 .tabs .tab { background: none; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 5px 14px; color: var(--muted); cursor: pointer; }
 .tabs .tab.on { background: var(--raised); border-color: var(--border); color: var(--text); }
 .tab-page { height: 344px; overflow: auto; padding: 8px 2px; }
+.modal.settings { width: 760px; max-width: calc(100vw - 48px); }
+.set-page { display: flex; flex-direction: column; gap: 6px; height: 400px; }
+.set-cols { display: flex; gap: 12px; align-items: flex-start; }
+.set-row .lbl { width: 240px; }
+.set-num { width: 90px; }
+.set-wide { width: 100%; box-sizing: border-box; }
+.set-btn { align-self: flex-start; min-width: 300px; }
+.set-players { flex: 1 1 auto; min-height: 220px; font-family: var(--mono, 'Cascadia Mono', monospace); white-space: pre; }
 .ed-general { display: flex; gap: 18px; }
 .ed-grid { display: grid; grid-template-columns: auto 1fr; gap: 7px 10px; align-items: center; flex: 1; min-width: 0; }
 .ed-grid.narrow { max-width: 560px; }

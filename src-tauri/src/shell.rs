@@ -109,6 +109,38 @@ pub fn install_explorer_menu(classes: &str, caption: &str, exe: &str, exts: &[&s
     if ok { Ok(()) } else { Err(std::io::Error::last_os_error().to_string()) }
 }
 
+/// The Settings dialog's switch. `allowed` is false in a dev build, which must not point the
+/// user's Explorer menu at target\debug (the dialog then shows the box disabled).
+// from: ActSettingsExecute (CShell)
+pub fn menu_switch(classes: &str, on: bool, allowed: bool, exe: &str, caption: &str) -> Result<(), String> {
+    if !allowed {
+        return Err("only an installed TidyTag changes the Explorer menu".into());
+    }
+    if on {
+        install_explorer_menu(classes, caption, exe, &menu_exts())
+    } else {
+        remove_explorer_menu(classes, &menu_exts());
+        Ok(())
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct MenuState {
+    installed: bool,
+    allowed: bool,
+}
+
+#[tauri::command]
+pub fn explorer_menu_state() -> MenuState {
+    MenuState { installed: explorer_menu_installed(CLASSES), allowed: should_refresh_menu_at_start() }
+}
+
+#[tauri::command]
+pub fn explorer_menu_set(on: bool) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    menu_switch(CLASSES, on, should_refresh_menu_at_start(), &exe.to_string_lossy(), &menu_caption())
+}
+
 // from: RemoveExplorerMenu
 pub fn remove_explorer_menu(classes: &str, exts: &[&str]) {
     for (key, _) in menu_keys(classes, exts) {
@@ -296,6 +328,22 @@ mod tests {
 
     // one test at a time touches the test root
     static REG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// The Settings dialog's switch: refused (and nothing written) where it is not allowed, as in
+    /// a dev build; otherwise on and off.
+    #[test]
+    fn settings_switch_is_refused_in_a_dev_build() {
+        let _g = REG_LOCK.lock().unwrap();
+        let exe = "C:\\x\\TidyTag.exe";
+        reg_delete_tree(TEST_ROOT);
+        assert!(menu_switch(TEST_CLASSES, true, false, exe, "Open").is_err());
+        assert!(!explorer_menu_installed(TEST_CLASSES));
+        assert!(menu_switch(TEST_CLASSES, true, true, exe, "Open").is_ok());
+        assert!(explorer_menu_installed(TEST_CLASSES));
+        assert!(menu_switch(TEST_CLASSES, false, true, exe, "Open").is_ok());
+        assert!(!explorer_menu_installed(TEST_CLASSES));
+        reg_delete_tree(TEST_ROOT);
+    }
 
     #[test]
     fn explorer_menu_round_trip_in_test_root() {

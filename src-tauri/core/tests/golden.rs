@@ -1,5 +1,5 @@
 //! Cross-check against TidyTag 1.2: every file in $TIDYTAG_CORPUS\expected.jsonl (written by
-//! 1.2's `tagdump --json`, see tools\make-corpus.ps1) must read the same in 2.0.
+//! 1.2's `tagdump --json`, see tools\make-corpus.ps1 (git tag 1.2.0)) must read the same in 2.0.
 
 use serde_json::Value;
 use std::path::Path;

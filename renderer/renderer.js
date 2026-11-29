@@ -12,7 +12,7 @@
   // ---------- settings (same file and keys as 1.2) ----------
   const SECTIONS = ['Main', 'Editor', 'View', 'Rename', 'FileToTag', 'RenameMasks', 'FileToTagMasks', 'AddressHistory', 'Favorites',
     'Tracks', 'Cover', 'RenameFolder', 'FolderMasks', 'RenameReplace', 'RenameKeepCase', 'RenameActions', 'SavedRenameMasks',
-    'Player', 'Playlist', 'Players', 'ExtraPlayers', 'Web', 'Analysis', 'Export', 'Import'];
+    'Player', 'Playlist', 'Players', 'ExtraPlayers', 'Web', 'Analysis', 'Export', 'Import', 'FileList', 'Tags'];
   const S = {};
   async function loadSettings() {
     await Promise.all(SECTIONS.map(async (sec) => {
@@ -46,7 +46,8 @@
     mirror: null, // the open USB working copy: { root, title } (1.2's FPhone)
   };
   const widths = COLS.map((c) => c.width);
-  const ROW = 24;
+  let ROW = 24; // set by applyViewOptions from the list font size
+  let marks = { markLowBitrate: false, lowBitrate: 128, markNoId3v1: false };
 
   // ---------- texts ----------
   function applyTexts() {
@@ -332,13 +333,28 @@
       const cls = 'row' + (r % 2 ? ' alt' : '') + (state.sel.has(tr) ? ' sel' : '') + (r === state.focus ? ' focus' : '') + (tr.checked ? ' checked' : '');
       html += `<div class="${cls}" data-r="${r}" style="top:${r * ROW}px">` + COLS.map((c, i) => {
         const text = LIST.cellText(tr, i);
-        const err = c.kind === 'tagtypes' && tr.error ? ' err' : '';
+        const mark = LIST.cellMark(tr, c.kind, marks);
+        const err = (c.kind === 'tagtypes' && tr.error ? ' err' : '') + (mark ? ' ' + mark : '');
         return `<div class="${cellClass(c)}${err}" style="width:${widths[i]}px" title="${esc(text)}">${esc(text)}</div>`;
       }).join('') + '</div>';
     }
     rowsEl.innerHTML = html;
   }
   listEl.addEventListener('scroll', () => requestAnimationFrame(renderRows));
+
+  /** The Settings dialog's file-list options: marks, hidden extensions, grid, font size. */
+  // from: ApplyViewOptions
+  function applyViewOptions() {
+    const int = (k, d) => { const v = parseInt(get('FileList', k, d), 10); return Number.isFinite(v) ? v : d; };
+    marks = { markLowBitrate: bool('FileList', 'MarkLowBitrate', false), lowBitrate: int('LowBitrate', 128), markNoId3v1: bool('FileList', 'MarkNoID3v1', false) };
+    LIST.displayOptions.hideExtensions = bool('FileList', 'HideExtensions', false);
+    const pt = int('FontSize', 0);
+    ROW = LIST.rowHeight(pt);
+    document.documentElement.style.setProperty('--row', ROW + 'px');
+    for (const el of [listEl, $('#tree')]) el.style.fontSize = pt > 0 ? pt + 'pt' : '';
+    listEl.classList.toggle('grid-lines', bool('FileList', 'GridLines', false));
+    renderRows();
+  }
   new ResizeObserver(() => renderRows()).observe(listEl);
 
   function selectedTracks() { return state.items.filter((tr) => state.sel.has(tr)); }
@@ -1547,6 +1563,13 @@
       navigate: (p) => navigate(p),
     }),
     aToken: tokenAction,
+    // phase 10
+    aSettings: () => SETTINGS.show({
+      get, save, players: () => iniList('Players'), playerAvailable, folder: state.folder, subfolders: state.view.subfolders,
+      writeSection: async (sec, rows) => { S[sec.toLowerCase()] = Object.fromEntries(rows.map(([k, v]) => [k.toLowerCase(), v])); await API.settingsWriteSection(sec, rows); },
+      toggleSubfolders: () => ACTIONS.FActSubfolders(), applyViewOptions, refreshMenu: () => MENU.refresh(), setLanguage,
+      open: { genres: editGenres, words: editWords, actions: manageActions, token: tokenAction },
+    }),
   };
   const ENABLED = {
     aUp: () => !!state.folder,
@@ -1633,6 +1656,7 @@
   // ---------- start ----------
   async function start() {
     await loadSettings();
+    applyViewOptions();
     I18N.setLang(I18N.effectiveLanguage(get('Main', 'Language', ''), navigator.language));
     document.documentElement.lang = I18N.lang;
     state.view = {

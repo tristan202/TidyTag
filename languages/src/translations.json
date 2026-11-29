@@ -6902,5 +6902,21 @@
   "it": "L'immagine è troppo grande (al massimo 16 MB).",
   "sv": "Bilden är för stor (högst 16 MB).",
   "es": "La imagen es demasiado grande (16 MB como máximo)."
+ },
+ "TidyTag - tag-editor og musikorganisator\nLavet med Tauri, Rust og JavaScript.": {
+  "en": "TidyTag - tag editor and music organizer\nMade with Tauri, Rust and JavaScript.",
+  "de": "TidyTag - Tag-Editor und Musikorganisator\nErstellt mit Tauri, Rust und JavaScript.",
+  "fr": "TidyTag - éditeur de tags et organiseur de musique\nRéalisé avec Tauri, Rust et JavaScript.",
+  "it": "TidyTag - editor di tag e organizzatore musicale\nRealizzato con Tauri, Rust e JavaScript.",
+  "sv": "TidyTag - taggredigerare och musikorganiserare\nGjord med Tauri, Rust och JavaScript.",
+  "es": "TidyTag - editor de etiquetas y organizador de música\nHecho con Tauri, Rust y JavaScript."
+ },
+ "Web-data: MusicBrainz (musicbrainz.org), Cover Art Archive og Discogs.": {
+  "en": "Web data: MusicBrainz (musicbrainz.org), Cover Art Archive and Discogs.",
+  "de": "Webdaten: MusicBrainz (musicbrainz.org), Cover Art Archive und Discogs.",
+  "fr": "Données web : MusicBrainz (musicbrainz.org), Cover Art Archive et Discogs.",
+  "it": "Dati web: MusicBrainz (musicbrainz.org), Cover Art Archive e Discogs.",
+  "sv": "Webbdata: MusicBrainz (musicbrainz.org), Cover Art Archive och Discogs.",
+  "es": "Datos web: MusicBrainz (musicbrainz.org), Cover Art Archive y Discogs."
  }
 }

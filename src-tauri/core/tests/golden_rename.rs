@@ -1,5 +1,5 @@
 //! Rename cross-check against TidyTag 1.2: every case in $TIDYTAG_CORPUS\rename.jsonl (written by
-//! tools\make-rename-corpus.ps1 with 1.2's renamedump) must give the same result in 2.0. The mask
+//! tools\make-rename-corpus.ps1 (git tag 1.2.0) with 1.2's renamedump) must give the same result in 2.0. The mask
 //! lists below must match tools\renamedump.lpr.
 
 use std::collections::BTreeMap;
@@ -110,7 +110,7 @@ fn golden_rename_matches_tidytag_1_2() {
         return;
     };
     let corpus = corpus.replace('/', "\\");
-    let text = std::fs::read_to_string(format!("{corpus}\\rename.jsonl")).expect("run tools\\make-rename-corpus.ps1 first");
+    let text = std::fs::read_to_string(format!("{corpus}\\rename.jsonl")).expect("run tools\\make-rename-corpus.ps1 (git tag 1.2.0) first");
     let mut by_file: BTreeMap<String, BTreeMap<Key, (String, String, String)>> = BTreeMap::new();
     let mut problems = Vec::new();
     let mut lines = 0;

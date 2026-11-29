@@ -112,6 +112,8 @@ fn main() {
             files::quick_playlist_name,
             files::temp_playlist,
             files::show_in_explorer,
+            shell::explorer_menu_state,
+            shell::explorer_menu_set,
             files::show_properties,
             files::open_default,
             files::run_program,
