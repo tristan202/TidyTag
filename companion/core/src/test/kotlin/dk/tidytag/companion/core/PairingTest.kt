@@ -58,7 +58,18 @@ class PairingTest {
         assertEquals("dev-1", m["id"])
         assertEquals("Pixel", m["name"])
         assertEquals(200, list(m["token"] as String))
-        assertEquals(listOf("STUDIO-PC"), tokens.paired().map { it.second })
+        assertEquals(listOf("STUDIO-PC"), tokens.paired().map { it.name })
+    }
+
+    @Test
+    fun requestUpdatesLastUsed() {
+        val token = Json.parse(post("/v1/pair", """{"code":"123456","pcName":"x"}""").body())["token"] as String
+        val paired = tokens.paired()[0].lastUsed
+        assertTrue(paired > 0, "pairing sets last used")
+        assertEquals(200, list(token))
+        assertTrue(tokens.paired()[0].lastUsed >= paired)
+        assertEquals(401, list("bad"))
+        assertEquals(1, tokens.paired().size)
     }
 
     @Test
