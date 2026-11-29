@@ -97,6 +97,28 @@ class ServerTest {
     }
 
     @Test
+    fun deleteRemovesFile() {
+        File(root, "a.txt").writeText("x")
+        assertEquals(200, call("POST", "/v1/delete?path=a.txt").statusCode())
+        assertFalse(File(root, "a.txt").exists())
+        assertTrue("a.txt" in changed)
+    }
+
+    @Test
+    fun deleteRefusesFolderAndMissing() {
+        File(root, "d").mkdir()
+        File(root.parentFile, "outside.txt").writeText("x")
+        assertEquals(400, call("POST", "/v1/delete?path=d").statusCode())
+        assertTrue(File(root, "d").isDirectory)
+        assertEquals(404, call("POST", "/v1/delete?path=nope.txt").statusCode())
+        assertEquals(400, call("POST", "/v1/delete?path=${q("../outside.txt")}").statusCode())
+        assertTrue(File(root.parentFile, "outside.txt").exists())
+        File(root, "a.txt").writeText("x")
+        assertEquals(401, call("POST", "/v1/delete?path=a.txt", tok = null).statusCode())
+        assertTrue(File(root, "a.txt").exists())
+    }
+
+    @Test
     fun refusesDotDotAndAbsolute() {
         File(root.parentFile, "outside.txt").writeText("x")
         for (p in listOf("../outside.txt", "/etc/passwd", "a/../../outside.txt", "C:\\Windows\\win.ini"))

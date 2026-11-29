@@ -84,6 +84,13 @@ open class LocalStorage(root: File) : Storage {
         if (!(d.list()?.isEmpty() ?: false) || !d.delete()) throw ConflictException("not empty: $rel")
     }
 
+    override fun delete(rel: String) {
+        val f = file(rel)
+        if (f.isDirectory) throw BadPathException("folder: $rel")
+        if (!f.isFile) throw NotFoundException(rel)
+        if (!f.delete()) throw ConflictException("cannot delete: $rel")
+    }
+
     override fun exists(rel: String): Entry? {
         val f = file(rel)
         return if (f.exists()) entry(f) else null
