@@ -61,14 +61,14 @@ if (-not $NoApk) {
   if (Test-Path $props) {
     $p = @{}
     Get-Content $props | Where-Object { $_ -match '^\s*([^#=]+?)\s*=\s*(.*)$' } | ForEach-Object { $p[$Matches[1]] = $Matches[2] }
-    & "$root\companion\gradlew.bat" -p "$root\companion" :app:assembleRelease -q "-PappVersion=$version" `
+    & "$root\companion\gradlew.bat" -p "$root\companion" :app:assembleRelease -q --no-watch-fs "-PappVersion=$version" `
       "-PtidytagKeystore=$($p.keystore)" "-PtidytagStorePassword=$($p.storePassword)" `
       "-PtidytagKeyAlias=$($p.keyAlias)" "-PtidytagKeyPassword=$($p.keyPassword)"
     if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
     Copy-Item "$root\companion\app\build\outputs\apk\release\app-release.apk" $apk -Force
   } else {
     Write-Warning "No $props - the APK is signed with this PC's debug key (fine for testing, not for publishing)"
-    & "$root\companion\gradlew.bat" -p "$root\companion" :app:assembleDebug -q "-PappVersion=$version"
+    & "$root\companion\gradlew.bat" -p "$root\companion" :app:assembleDebug -q --no-watch-fs "-PappVersion=$version"
     if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
     $apk = "$out\TidyTag-Companion-$version-debug.apk"
     Copy-Item "$root\companion\app\build\outputs\apk\debug\app-debug.apk" $apk -Force
