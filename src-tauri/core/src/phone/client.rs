@@ -82,6 +82,8 @@ struct Inner {
     info: PhoneInfo,
     down_until: Option<Instant>,
     last_probe: Instant,
+    /// the connection the phone kept open after the last request
+    conn: Option<Conn>,
 }
 
 /// One phone. Requests are serialised (1.2's global lock), so it can be shared by threads.
@@ -91,41 +93,44 @@ pub struct Phone {
     token: String,
     sent: AtomicI64,
     requests: AtomicI64,
+    connections: AtomicI64,
 }
 
-/// One HTTP/1.1 request on its own connection (Connection: close), with 15 s timeouts per
-/// connect, read and write, as 1.2's WinInet options. Plain std::net: no runtime, so it works
-/// from the app's async commands too (reqwest's blocking client panicked there), and nothing
-/// ever goes through a proxy.
-fn http(host: &str, port: u16, head: &str, body: &[u8]) -> Result<(u16, Vec<u8>), String> {
-    use std::io::{BufRead, BufReader, Read, Write};
-    use std::net::{TcpStream, ToSocketAddrs};
-    let kind = |e: &std::io::Error| match e.kind() {
-        std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => "timeout",
-        std::io::ErrorKind::ConnectionRefused => "connect",
-        _ => "http",
+type Conn = std::io::BufReader<std::net::TcpStream>;
+
+/// The phone's answer on `c`: status, body, and whether the connection can be used again.
+/// Err's flag: nothing came back because the connection was already closed (the phone closes
+/// idle ones after a few seconds), so the request never arrived and may be sent again.
+fn exchange(c: &mut Conn, head: &str, body: &[u8]) -> Result<(u16, Vec<u8>, bool), (std::io::Error, bool)> {
+    use std::io::{BufRead, ErrorKind, Read, Write};
+    let closed = |e: &std::io::Error| {
+        matches!(e.kind(), ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe | ErrorKind::UnexpectedEof)
     };
-    let down = |e: std::io::Error| format!("{SVARER_IKKE}|{}", kind(&e));
-    let addr = (host, port).to_socket_addrs().map_err(down)?.next().ok_or_else(|| format!("{SVARER_IKKE}|connect"))?;
-    let mut tcp = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(down)?;
-    tcp.set_read_timeout(Some(TIMEOUT)).map_err(down)?;
-    tcp.set_write_timeout(Some(TIMEOUT)).map_err(down)?;
-    tcp.write_all(head.as_bytes()).map_err(down)?;
-    tcp.write_all(body).map_err(down)?;
-    let mut r = BufReader::new(tcp);
+    let w = c.get_mut();
+    w.write_all(head.as_bytes()).and_then(|_| w.write_all(body)).map_err(|e| (e, true))?;
     let mut line = String::new();
-    r.read_line(&mut line).map_err(down)?;
+    match c.read_line(&mut line) {
+        Ok(0) => return Err((ErrorKind::UnexpectedEof.into(), true)),
+        Ok(_) => {}
+        Err(e) => {
+            let again = closed(&e);
+            return Err((e, again));
+        }
+    }
     // "HTTP/1.1 200 OK"
-    let status: u16 = line.split_whitespace().nth(1).and_then(|c| c.parse().ok()).ok_or_else(|| format!("{SVARER_IKKE}|http"))?;
+    let status: u16 = line.split_whitespace().nth(1).and_then(|c| c.parse().ok()).ok_or((ErrorKind::InvalidData.into(), false))?;
     let mut len: Option<usize> = None;
+    let mut close = false;
     loop {
         line.clear();
-        if r.read_line(&mut line).map_err(down)? == 0 || line.trim().is_empty() {
+        if c.read_line(&mut line).map_err(|e| (e, false))? == 0 || line.trim().is_empty() {
             break;
         }
         if let Some((k, v)) = line.split_once(':') {
             if k.trim().eq_ignore_ascii_case("content-length") {
                 len = v.trim().parse().ok();
+            } else if k.trim().eq_ignore_ascii_case("connection") && v.to_ascii_lowercase().contains("close") {
+                close = true;
             }
         }
     }
@@ -133,11 +138,50 @@ fn http(host: &str, port: u16, head: &str, body: &[u8]) -> Result<(u16, Vec<u8>)
     match len {
         Some(n) => {
             out.resize(n, 0);
-            r.read_exact(&mut out).map_err(down)?;
+            c.read_exact(&mut out).map_err(|e| (e, false))?;
         }
         None => {
-            r.read_to_end(&mut out).map_err(down)?;
+            c.read_to_end(&mut out).map_err(|e| (e, false))?;
         }
+    }
+    // a refusal may come before the phone read the body: what is left of it would spoil the next request
+    let keep = len.is_some() && !close && (status == 200 || body.is_empty());
+    Ok((status, out, keep))
+}
+
+/// One HTTP/1.1 request, on `conn` when the last one left it open (a new connection costs a
+/// round trip more), with 15 s timeouts per connect, read and write, as 1.2's WinInet
+/// options. Plain std::net: no runtime, so it works from the app's async commands too
+/// (reqwest's blocking client panicked there), and nothing ever goes through a proxy.
+fn http(conn: &mut Option<Conn>, opened: &AtomicI64, host: &str, port: u16, head: &str, body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let kind = |e: &std::io::Error| match e.kind() {
+        std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => "timeout",
+        std::io::ErrorKind::ConnectionRefused => "connect",
+        _ => "http",
+    };
+    let down = |e: std::io::Error| format!("{SVARER_IKKE}|{}", kind(&e));
+    if let Some(mut c) = conn.take() {
+        match exchange(&mut c, head, body) {
+            Ok((status, out, keep)) => {
+                if keep {
+                    *conn = Some(c);
+                }
+                return Ok((status, out));
+            }
+            Err((e, again)) if !again => return Err(down(e)),
+            Err(_) => {} // closed while idle: once more on a new connection
+        }
+    }
+    let addr = (host, port).to_socket_addrs().map_err(down)?.next().ok_or_else(|| format!("{SVARER_IKKE}|connect"))?;
+    let tcp = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(down)?;
+    tcp.set_read_timeout(Some(TIMEOUT)).map_err(down)?;
+    tcp.set_write_timeout(Some(TIMEOUT)).map_err(down)?;
+    opened.fetch_add(1, Ordering::SeqCst);
+    let mut c = std::io::BufReader::new(tcp);
+    let (status, out, keep) = exchange(&mut c, head, body).map_err(|(e, _)| down(e))?;
+    if keep {
+        *conn = Some(c);
     }
     Ok((status, out))
 }
@@ -145,10 +189,11 @@ fn http(host: &str, port: u16, head: &str, body: &[u8]) -> Result<(u16, Vec<u8>)
 impl Phone {
     pub fn new(info: PhoneInfo, token: &str) -> Phone {
         Phone {
-            inner: Mutex::new(Inner { info, down_until: None, last_probe: Instant::now() }),
+            inner: Mutex::new(Inner { info, down_until: None, last_probe: Instant::now(), conn: None }),
             token: token.into(),
             sent: AtomicI64::new(0),
             requests: AtomicI64::new(0),
+            connections: AtomicI64::new(0),
         }
     }
 
@@ -162,20 +207,25 @@ impl Phone {
         self.requests.load(Ordering::SeqCst)
     }
 
+    /// connections opened so far
+    pub fn connections(&self) -> i64 {
+        self.connections.load(Ordering::SeqCst)
+    }
+
     pub fn bytes_sent(&self) -> i64 {
         self.sent.load(Ordering::SeqCst)
     }
 
     // from: TPhone.Send
-    fn send(&self, inner: &Inner, method: &str, path: &str, query: &[(&str, String)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+    fn send(&self, inner: &mut Inner, method: &str, path: &str, query: &[(&str, String)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
         let mut target = path.to_string();
         for (i, (k, v)) in query.iter().enumerate() {
             target += &format!("{}{k}={}", if i == 0 { '?' } else { '&' }, url_encode(v));
         }
-        let (host, port) = (&inner.info.host, inner.info.port);
+        let (host, port) = (inner.info.host.clone(), inner.info.port);
         let auth = if self.token.is_empty() { "Content-Type: application/json".to_string() } else { format!("X-TidyTag-Token: {}", self.token) };
-        let head = format!("{method} {target} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n{auth}\r\nContent-Length: {}\r\n\r\n", body.len());
-        let r = http(host, port, &head, body)?;
+        let head = format!("{method} {target} HTTP/1.1\r\nHost: {host}:{port}\r\n{auth}\r\nContent-Length: {}\r\n\r\n", body.len());
+        let r = http(&mut inner.conn, &self.connections, &host, port, &head, body)?;
         self.sent.fetch_add(body.len() as i64, Ordering::SeqCst);
         self.requests.fetch_add(1, Ordering::SeqCst);
         Ok(r)
@@ -197,6 +247,7 @@ impl Phone {
     fn moved(&self, inner: &mut Inner, found: PhoneInfo) {
         if found.host != inner.info.host || found.port != inner.info.port {
             inner.info = found;
+            inner.conn = None;
             if !self.token.is_empty() {
                 save_paired(&inner.info, &self.token);
             }
@@ -209,7 +260,7 @@ impl Phone {
         if inner.down_until.is_some_and(|t| Instant::now() < t) && !self.back_again(&mut inner) {
             return Err(format!("{SVARER_IKKE}|-"));
         }
-        match self.send(&inner, method, path, query, body) {
+        match self.send(&mut inner, method, path, query, body) {
             Ok(r) => Ok(r),
             Err(e) => {
                 // the app may be back on another address (DHCP, restarted): retry there once.
@@ -217,7 +268,7 @@ impl Phone {
                 let (id, host, port) = (inner.info.id.clone(), inner.info.host.clone(), inner.info.port);
                 if let Some(f) = discover(1500, 0).into_iter().find(|f| f.id == id && (f.host != host || f.port != port)) {
                     self.moved(&mut inner, f);
-                    if let Ok(r) = self.send(&inner, method, path, query, body) {
+                    if let Ok(r) = self.send(&mut inner, method, path, query, body) {
                         return Ok(r);
                     }
                 }
@@ -541,6 +592,29 @@ mod tests {
         assert!(p.stat("Music/findes-ikke.mp3").unwrap().is_none(), "stat of a missing file");
         assert_eq!(p.trash(&["Music/Ny/b.mp3".into()]).unwrap().len(), 1, "trash refused by the desktop storage");
         assert!(p.bytes_sent() >= 4);
+    }
+
+    #[test]
+    fn requests_share_one_connection() {
+        let Some((mut s, info, _w)) = setup("keep") else { return };
+        let p = Phone::new(info, "tok");
+        for _ in 0..20 {
+            assert!(p.stat("Music/a.mp3").unwrap().is_some());
+        }
+        assert_eq!(p.connections(), 1, "20 requests on one connection");
+        // the app restarted: the old connection is dead, the next request opens a new one
+        s.restart_on(PORT);
+        assert!(p.stat("Music/a.mp3").unwrap().is_some(), "works again at once");
+        assert_eq!(p.connections(), 2);
+    }
+
+    #[test]
+    fn refused_body_does_not_spoil_the_connection() {
+        let Some((_s, info, _w)) = setup("keepbad") else { return };
+        let p = Phone::new(info, "tok");
+        // 'path' missing: refused before the body is read
+        assert!(p.call("POST", "/v1/write", &[("offset", "0".into())], &[7u8; 5000]).is_err());
+        assert_eq!(p.read("Music/a.mp3", 0, 3).unwrap(), vec![0, 1, 2], "the next request is answered right");
     }
 
     #[test]
