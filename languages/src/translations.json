@@ -6918,5 +6918,37 @@
   "it": "Dati web: MusicBrainz (musicbrainz.org), Cover Art Archive e Discogs.",
   "sv": "Webbdata: MusicBrainz (musicbrainz.org), Cover Art Archive och Discogs.",
   "es": "Datos web: MusicBrainz (musicbrainz.org), Cover Art Archive y Discogs."
+ },
+ "Fjern telefon...": {
+  "en": "Remove phone...",
+  "de": "Telefon entfernen...",
+  "fr": "Retirer le téléphone...",
+  "it": "Rimuovi telefono...",
+  "sv": "Ta bort telefon...",
+  "es": "Quitar teléfono..."
+ },
+ "Fjern den parrede telefon fra TidyTag": {
+  "en": "Remove the paired phone from TidyTag",
+  "de": "Das gekoppelte Telefon aus TidyTag entfernen",
+  "fr": "Retirer le téléphone associé de TidyTag",
+  "it": "Rimuovi il telefono abbinato da TidyTag",
+  "sv": "Ta bort den parkopplade telefonen från TidyTag",
+  "es": "Quitar el teléfono emparejado de TidyTag"
+ },
+ "Fjern telefon": {
+  "en": "Remove phone",
+  "de": "Telefon entfernen",
+  "fr": "Retirer le téléphone",
+  "it": "Rimuovi telefono",
+  "sv": "Ta bort telefon",
+  "es": "Quitar teléfono"
+ },
+ "Fjern %s fra TidyTag? Den skal parres igen for at kunne bruges.": {
+  "en": "Remove %s from TidyTag? It must be paired again to be used.",
+  "de": "%s aus TidyTag entfernen? Es muss erneut gekoppelt werden, um es zu verwenden.",
+  "fr": "Retirer %s de TidyTag ? Il faudra l'associer à nouveau pour l'utiliser.",
+  "it": "Rimuovere %s da TidyTag? Dovrà essere abbinato di nuovo per poterlo usare.",
+  "sv": "Ta bort %s från TidyTag? Den måste parkopplas igen för att kunna användas.",
+  "es": "¿Quitar %s de TidyTag? Habrá que emparejarlo de nuevo para usarlo."
  }
 }
