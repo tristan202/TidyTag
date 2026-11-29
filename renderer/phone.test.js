@@ -54,3 +54,32 @@ test('leave and close force sync', () => {
   const txt = PHONE.closeSync({ sent: 0, errors: ['a.mp3 findes ikke på telefonen', 'Telefonen svarede: %s|x'] }, t);
   assert.ok(txt.startsWith('Nogle ændringer kunne ikke sendes til telefonen:\na.mp3 findes ikke på telefonen\nTelefonen svarede: x\nDe ligger stadig'), txt);
 });
+
+// Fjern telefon: the scan stops before the phone connections are reset, and only a folder on
+// that phone (not on 'Pixel 2' when 'Pixel' goes) sends the window to C:\
+function removeHost(folder, yes = true) {
+  const log = [];
+  return { log, folder, confirm: async (name) => { log.push('confirm ' + name); return yes; }, stopScan: () => log.push('stopScan'),
+    forget: async (name) => log.push('forget ' + name), navigate: async (p) => log.push('navigate ' + p), reloadTree: async () => log.push('reload') };
+}
+const pixel = { name: 'Pixel', path: '\\\\TidyTag-Phone\\Pixel' };
+
+test('removing a phone stops the scan first and leaves other phones open', async () => {
+  const h = removeHost('\\\\TidyTag-Phone\\Pixel 2\\Music');
+  await PHONE.removePhone(h, pixel);
+  assert.deepStrictEqual(h.log, ['confirm Pixel', 'stopScan', 'forget Pixel', 'reload']);
+});
+
+test('removing the open phone goes to C:\\', async () => {
+  for (const folder of ['\\\\TidyTag-Phone\\pixel', '\\\\TidyTag-Phone\\Pixel\\Music']) {
+    const h = removeHost(folder);
+    await PHONE.removePhone(h, pixel);
+    assert.deepStrictEqual(h.log, ['confirm Pixel', 'stopScan', 'forget Pixel', 'navigate C:\\', 'reload'], folder);
+  }
+});
+
+test('a declined removal does nothing', async () => {
+  const h = removeHost('C:\\Musik', false);
+  await PHONE.removePhone(h, pixel);
+  assert.deepStrictEqual(h.log, ['confirm Pixel']);
+});

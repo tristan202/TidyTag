@@ -42,7 +42,18 @@
       result.errors.map((e) => errText(e, t)).join('\n'));
   }
 
-  return { PREFIX, isPhonePath, caption, errText, startFolder, mirrorCaption, syncPlan, closeSync };
+  /** Fjern telefon for the tree node `phone` ({ name, path }).
+   *  host: { folder, confirm(name) -> Promise<bool>, stopScan(), forget(name), navigate(path), reloadTree() }. */
+  async function removePhone(host, phone) {
+    if (!(await host.confirm(phone.name))) return;
+    host.stopScan(); // forgetting resets every phone connection, and the scan may be using one
+    await host.forget(phone.name);
+    const f = String(host.folder || '').toLowerCase(), p = phone.path.toLowerCase();
+    if (f === p || f.startsWith(p + '\\')) await host.navigate('C:\\');
+    await host.reloadTree();
+  }
+
+  return { PREFIX, isPhonePath, caption, errText, startFolder, mirrorCaption, syncPlan, closeSync, removePhone };
 });
 
 (function () {

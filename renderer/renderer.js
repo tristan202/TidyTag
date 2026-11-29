@@ -1564,13 +1564,14 @@
       navigate: (p) => navigate(p),
     }),
     // the phone right-clicked in the folder tree
-    aRemovePhone: async () => {
-      const n = phoneMenuNode;
-      if (!n || !(await DIALOG.confirm(t(RS.rsFjernTelefon), t(RS.rsFjernTelefonSpm, n.name)))) return;
-      try { await API.phoneForget(n.name); } catch (e) { state.message = String(e); updateStatus(); return; }
-      if (state.folder.toLowerCase().startsWith(n.path.toLowerCase())) await navigate('C:\\');
-      await TREE.reload();
-    },
+    aRemovePhone: () => phoneMenuNode && PHONE.removePhone({
+      folder: state.folder,
+      confirm: (name) => DIALOG.confirm(t(RS.rsFjernTelefon), t(RS.rsFjernTelefonSpm, name)),
+      stopScan: () => { if (state.scanning) API.scanCancel(); },
+      forget: (name) => API.phoneForget(name),
+      navigate: (p) => navigate(p),
+      reloadTree: () => TREE.reload(),
+    }, phoneMenuNode).catch((e) => { state.message = PHONE.errText(e, t); updateStatus(); }),
     aToken: tokenAction,
     // phase 10
     aSettings: () => SETTINGS.show({
