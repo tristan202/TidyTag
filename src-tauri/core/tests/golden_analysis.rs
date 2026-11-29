@@ -1,5 +1,5 @@
 //! Analysis cross-check against TidyTag 1.2: every file in $TIDYTAG_CORPUS\analysis.jsonl
-//! (written by tools\make-analysis-corpus.ps1 with 1.2's analysisdump) must give the same
+//! (written by tools\make-analysis-corpus.ps1 (git tag 1.2.0) with 1.2's analysisdump) must give the same
 //! ReplayGain values, BPM and key in 2.0, and the album values over all files must match.
 
 use std::path::Path;
@@ -43,7 +43,7 @@ fn golden_analysis() {
         eprintln!("TIDYTAG_CORPUS not set: skipped");
         return;
     };
-    let text = std::fs::read_to_string(Path::new(&corpus).join("analysis.jsonl")).expect("run tools\\make-analysis-corpus.ps1 first");
+    let text = std::fs::read_to_string(Path::new(&corpus).join("analysis.jsonl")).expect("run tools\\make-analysis-corpus.ps1 (git tag 1.2.0) first");
     let opt = AnalysisOptions { do_bpm: true, do_key: true, min_bpm: DEFAULT_MIN_BPM };
     let no = AtomicBool::new(false);
     let (mut files, mut bad) = (0, Vec::new());

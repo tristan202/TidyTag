@@ -1,5 +1,6 @@
 """Builds renderer/strings.js (TidyTag 2's texts) from languages/src/translations.json, the same
-source 1.2's .po files come from ({danish text: {lang: text}}). Run after changing translations.
+table 1.2's .po files were built from ({danish text: {lang: text}}). Add or change texts there,
+then run this.
 
     python tools/mkstrings.py        (from the project folder)
 """

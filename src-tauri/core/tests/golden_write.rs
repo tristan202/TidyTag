@@ -1,6 +1,6 @@
 //! Write cross-check against TidyTag 1.2: every corpus file goes through tagtest's scenarios
 //! 0, 1 and 2 with 2.0's writers, then Remove all tags as step 3, and after each step must be byte for byte what 1.2 wrote
-//! ($TIDYTAG_CORPUS\written\<name>.s<N>, made by tools\make-write-corpus.ps1), or give the same
+//! ($TIDYTAG_CORPUS\written\<name>.s<N>, made by tools\make-write-corpus.ps1 (git tag 1.2.0)), or give the same
 //! error text (<name>.s<N>.err).
 
 use std::path::Path;
