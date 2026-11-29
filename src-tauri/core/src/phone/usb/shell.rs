@@ -62,12 +62,27 @@ pub fn item_from(key: &str) -> Option<IShellItem> {
     ensure_com();
     if let Some(hex) = key.strip_prefix("P:") {
         let raw: Vec<u8> = (0..hex.len() / 2).map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()).collect::<Option<_>>()?;
-        if raw.is_empty() {
+        if !is_id_list(&raw) {
             return None;
         }
         return unsafe { SHCreateItemFromIDList::<IShellItem>(raw.as_ptr() as *const ITEMIDLIST) }.ok();
     }
     unsafe { SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(key), None) }.ok()
+}
+
+/// Whether `raw` is a whole ID list: items of `cb` bytes (cb counts itself) up to a 0 cb inside
+/// it. The shell walks the list without bounds, so a damaged key from the manifest would make
+/// it read past the buffer (an access violation).
+fn is_id_list(raw: &[u8]) -> bool {
+    let mut i = 0;
+    while let Some(cb) = raw.get(i..i + 2) {
+        match u16::from_le_bytes([cb[0], cb[1]]) as usize {
+            0 => return true,
+            1 => return false,
+            n => i += n,
+        }
+    }
+    false
 }
 
 // from: ItemName
@@ -271,6 +286,16 @@ impl Op {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_whole_id_lists_reach_the_shell() {
+        assert!(is_id_list(&[0, 0]));
+        assert!(is_id_list(&[4, 0, 9, 9, 0, 0]));
+        for bad in [&[][..], &[0], &[1], &[2], &[1, 0, 0, 0], &[4, 0, 9, 9], &[4, 0, 9, 9, 0], &[9, 0, 0, 0]] {
+            assert!(!is_id_list(bad), "{bad:?}");
+        }
+        assert!(item_from("P:01").is_none(), "a damaged key opens nothing");
+    }
 
     /// What the phone's copy handed back for mp3-2.mp3: the device path with an empty object id.
     #[test]
