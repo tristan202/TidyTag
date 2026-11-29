@@ -306,9 +306,17 @@ fn put_latin1(b: &mut [u8], p: usize, max_len: usize, text: &str) {
 // from: WriteID3v1
 pub fn write_id3v1(path: &Path, info: &AudioInfo, create_if_missing: bool) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
+    let tail = |s: &mut fsl::LFile| -> Result<(u64, Vec<u8>), String> {
+        let size = stream_size(s).map_err(io)?;
+        Ok((size, if size >= 128 { read_at(s, size - 128, 128).map_err(io)? } else { Vec::new() }))
+    };
+    // looked at first without opening for writing: a phone file then needs no extra request
+    let (_, b) = tail(&mut fsl::open_read(path)?)?;
+    if !create_if_missing && !(b.len() == 128 && bytes_are(&b, 0, "TAG")) {
+        return Ok(());
+    }
     let mut s = fsl::open_rw(path)?;
-    let size = stream_size(&mut s).map_err(io)?;
-    let mut b = if size >= 128 { read_at(&mut s, size - 128, 128).map_err(io)? } else { Vec::new() };
+    let (size, mut b) = tail(&mut s)?;
     let exists = b.len() == 128 && bytes_are(&b, 0, "TAG");
     let mut new_size = size;
     if !exists {

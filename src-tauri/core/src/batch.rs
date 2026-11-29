@@ -34,6 +34,10 @@ pub fn update_file_tags(
     if !can_write_tags(path) {
         return Err(("filtypen kan ikke gemmes endnu".into(), true));
     }
+    // a phone file's start and end in one request; the save's later opens reuse them
+    if crate::fsl::is_phone_path(path) {
+        let _ = crate::fsl::prefetch_tags(&[path.to_path_buf()]); // a phone that fails shows in the read
+    }
     let mut full = read_audio_info(path, true);
     if !full.error.is_empty() {
         return Err((full.error, false));

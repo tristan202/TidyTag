@@ -9,7 +9,9 @@ use crate::phone::client::{phone_by_name, Phone, PhoneEntry};
 use std::collections::HashMap;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 pub const PHONE_PREFIX: &str = r"\\TidyTag-Phone\";
 const TELEFON_IKKE_FUNDET: &str = "Telefonen \"%s\" er ikke parret eller kan ikke nås. Start TidyTag Companion på telefonen.";
@@ -24,16 +26,21 @@ const PEEK_FRESH: std::time::Duration = std::time::Duration::from_secs(10);
 const FORBIDDEN: &str = "\\:*?\"<>|";
 const TEMP_EXT: &str = ".tidytag-tmp";
 
+/// What is known of a phone file's bytes: from a prefetch, or left by the last stream on it.
 struct PeekEntry {
     size: i64,
+    /// i64::MIN after TidyTag's own write (the phone's new date is not known)
     mtime: i64,
     head: Vec<u8>,
     tail: Vec<u8>,
-    at: std::time::Instant,
+    /// when the phone last confirmed the file
+    at: Instant,
 }
 
 static PHONES: Mutex<Option<HashMap<String, Arc<Phone>>>> = Mutex::new(None);
 static PEEKS: Mutex<Option<HashMap<String, PeekEntry>>> = Mutex::new(None);
+/// counts changes to phone files: what was read before one is not kept
+static CHANGES: AtomicU64 = AtomicU64::new(0);
 
 fn key(p: &Path) -> String {
     p.to_string_lossy().to_lowercase()
@@ -108,6 +115,16 @@ fn take_peek(p: &Path) -> Option<PeekEntry> {
     PEEKS.lock().unwrap_or_else(|e| e.into_inner()).as_mut()?.remove(&key(p))
 }
 
+fn put_peek(p: &Path, e: PeekEntry) {
+    PEEKS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(key(p), e);
+}
+
+/// A phone file changes: nothing read of it before is kept.
+fn changing(p: &Path) {
+    CHANGES.fetch_add(1, Ordering::SeqCst);
+    forget_peek(p);
+}
+
 fn ioerr(e: String) -> io::Error {
     io::Error::other(e)
 }
@@ -136,6 +153,11 @@ pub struct PhoneStream {
     target: String,
     orig_size: i64,
     finished: bool,
+    mtime: i64,
+    /// when the phone last confirmed what this stream knows of the file
+    verified: Instant,
+    /// CHANGES when it was opened
+    changes: u64,
 }
 
 impl PhoneStream {
@@ -161,17 +183,28 @@ impl PhoneStream {
             target: rel.clone(),
             orig_size: 0,
             finished: false,
+            mtime: i64::MIN,
+            verified: Instant::now(),
+            changes: 0,
         };
+        // what prefetch_tags or the last stream on the file knew (taken: none other uses it)
+        let peek = if create { None } else { take_peek(path) };
+        if writable {
+            changing(path);
+        }
+        s.changes = CHANGES.load(Ordering::SeqCst);
         if create {
             s.phone.create_file(&rel)?;
         } else {
-            // what prefetch_tags fetched for a read: used once. Fetched moments ago it is taken
-            // as it is (a scan then needs no request per file); older, only if the file has
-            // not changed on the phone since
-            let peek = if writable { None } else { take_peek(path) };
+            // confirmed moments ago it is taken as it is (a scan or a save then needs no
+            // request per open); older, only if the file has not changed on the phone since
             let fresh = peek.as_ref().is_some_and(|p| p.at.elapsed() < PEEK_FRESH);
+            // a write always asks: where it lands must be the file as it is now
             let (size, mtime) = match &peek {
-                Some(p) if fresh => (p.size, p.mtime),
+                Some(p) if fresh && !writable => {
+                    s.verified = p.at;
+                    (p.size, p.mtime)
+                }
                 _ => {
                     let e = s.phone.stat(&rel)?.filter(|e| !e.is_dir).ok_or_else(|| format!("Unable to open file \"{}\"", path.display()))?;
                     (e.size, e.mtime)
@@ -179,19 +212,35 @@ impl PhoneStream {
             };
             s.size = size;
             s.orig_size = size;
+            s.mtime = if writable { i64::MIN } else { mtime };
             s.in_place = writable;
             if let Some(p) = peek {
-                if p.size == size && p.mtime == mtime {
+                // after TidyTag's own write moments ago the date is unknown: the size must do
+                let ours = fresh && p.mtime == i64::MIN;
+                if p.size == size && (p.mtime == mtime || ours) {
                     s.tail_start = s.size - p.tail.len() as i64;
                     s.head = p.head;
                     s.tail = p.tail;
                 }
             }
         }
-        if writable {
-            forget_peek(path);
-        }
         Ok(s)
+    }
+
+    /// A write is copied into what is cached of the file, so the cache stays the file as it is.
+    fn patch(&mut self, at: i64, data: &[u8]) {
+        let end = at + data.len() as i64;
+        if end > self.size {
+            // the file grows: the cached end is no longer its end
+            self.tail.clear();
+            self.win.clear();
+        }
+        for (start, buf) in [(0, &mut self.head), (self.tail_start, &mut self.tail), (self.win_start, &mut self.win)] {
+            let (a, b) = (at.max(start), end.min(start + buf.len() as i64));
+            if a < b {
+                buf[(a - start) as usize..(b - start) as usize].copy_from_slice(&data[(a - at) as usize..(b - at) as usize]);
+            }
+        }
     }
 
     fn drop_caches(&mut self) {
@@ -251,8 +300,21 @@ impl PhoneStream {
         }
         self.finished = true;
         let r = self.flush_pending(true).and_then(|_| if self.shadow { self.phone.rename(&self.rel, &self.target, true) } else { Ok(()) });
+        // what this stream knows is left for the next open; a reader's only when nothing on
+        // the phone changed since it was opened
+        let current = self.changes == CHANGES.load(Ordering::SeqCst);
         if self.writable {
-            forget_peek(&self.path);
+            changing(&self.path);
+        }
+        if r.is_ok() && (self.writable || current) && !(self.head.is_empty() && self.tail.is_empty()) {
+            let e = PeekEntry {
+                size: self.size,
+                mtime: self.mtime,
+                head: std::mem::take(&mut self.head),
+                tail: std::mem::take(&mut self.tail),
+                at: self.verified,
+            };
+            put_peek(&self.path, e);
         }
         r
     }
@@ -307,9 +369,12 @@ impl Read for PhoneStream {
                 if self.win_start + self.win.len() as i64 <= self.pos {
                     break;
                 }
-                // the file's start is kept apart: tag readers come back to it after the end
+                // the file's start and end are kept apart: tag readers come back to them
                 if start == 0 && self.head.is_empty() {
                     self.head = std::mem::take(&mut self.win);
+                } else if start + len == self.size && self.tail.is_empty() {
+                    self.tail = std::mem::take(&mut self.win);
+                    self.tail_start = start;
                 }
                 continue;
             }
@@ -330,7 +395,7 @@ impl Write for PhoneStream {
         if buf.is_empty() {
             return Ok(0);
         }
-        self.drop_caches();
+        self.patch(self.pos, buf);
         match self.pending.last_mut() {
             Some((off, d)) if *off + d.len() as i64 == self.pos => d.extend_from_slice(buf),
             _ => self.pending.push((self.pos, buf.to_vec())),
@@ -545,8 +610,13 @@ pub fn rename(old: &Path, new: &Path) -> Result<(), String> {
             if !Arc::ptr_eq(&ph, &phone_for_path(new)?) {
                 return Err("rename between two phones".into());
             }
+            let known = take_peek(old);
+            changing(old);
+            changing(new);
             ph.rename(&rel_of(old), &rel_of(new), false)?;
-            forget_peek(old);
+            if let Some(e) = known {
+                put_peek(new, e);
+            }
             Ok(())
         }
         _ => Err("rename between the PC and a phone".into()),
@@ -577,7 +647,7 @@ pub fn trash(paths: &[PathBuf]) -> Vec<PathBuf> {
             continue;
         }
         match phone_for_path(p).and_then(|ph| ph.trash(&[rel_of(p)])) {
-            Ok(refused) if refused.is_empty() => forget_peek(p),
+            Ok(refused) if refused.is_empty() => changing(p),
             _ => out.push(p.clone()),
         }
     }
@@ -630,12 +700,16 @@ pub fn prefetch_tags(files: &[PathBuf]) -> Result<(), String> {
     let mut cur: Option<Arc<Phone>> = None;
     let fetch = |ph: &Arc<Phone>, batch: &[&PathBuf]| {
         let rels: Vec<String> = batch.iter().map(|p| rel_of(p)).collect();
+        let changes = CHANGES.load(Ordering::SeqCst);
         let r = ph.peek(&rels, PEEK_HEAD, PEEK_TAIL)?;
         let mut g = PEEKS.lock().unwrap_or_else(|e| e.into_inner());
         let map = g.get_or_insert_with(HashMap::new);
+        if changes != CHANGES.load(Ordering::SeqCst) {
+            return Ok(()); // fetched while a phone file changed: maybe the old bytes
+        }
         for pk in r {
             if let Some(i) = rels.iter().position(|x| *x == pk.path) {
-                map.insert(key(batch[i]), PeekEntry { size: pk.size, mtime: pk.mtime, head: pk.head, tail: pk.tail, at: std::time::Instant::now() });
+                map.insert(key(batch[i]), PeekEntry { size: pk.size, mtime: pk.mtime, head: pk.head, tail: pk.tail, at: Instant::now() });
             }
         }
         Ok::<(), String>(())
@@ -705,8 +779,8 @@ pub fn replace_file_with(temp: &Path, target: &Path) -> Result<(), String> {
         });
     }
     let ph = phone_for_path(target)?;
+    changing(target);
     ph.rename(&rel_of(temp), &rel_of(target), true)?;
-    forget_peek(target);
     Ok(())
 }
 
@@ -862,7 +936,7 @@ mod tests {
     }
 
     #[test]
-    fn changed_file_is_read_anew_and_write_stream_ignores_peek() {
+    fn changed_file_is_read_anew() {
         let Some((_s, root)) = setup("fsl-cache") else { return };
         let c = root.join("Music").join("c.mp3");
         std::fs::write(&c, pattern(3000, 0)).unwrap();
@@ -924,6 +998,75 @@ mod tests {
         assert_eq!(b, pattern(3000, 0));
         assert_eq!(f.len(), 3000);
         assert_eq!(phone.requests(), before, "served from the prefetch alone");
+    }
+
+    /// An MP3 whose ID3v2.3 tag (a title) has room to spare, then one MPEG frame.
+    fn padded_mp3(title: &str) -> Vec<u8> {
+        let mut v = b"ID3\x03\x00\x00\x00\x00\x08\x00".to_vec(); // 1024 bytes of tag
+        v.extend(b"TIT2\x00\x00\x00");
+        v.push(title.len() as u8 + 1);
+        v.extend(b"\x00\x00\x00");
+        v.extend(title.as_bytes());
+        v.resize(10 + 1024, 0);
+        let mut frame = vec![0u8; 417];
+        frame[..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x00]);
+        v.extend(frame);
+        v
+    }
+
+    #[test]
+    fn a_tag_save_reads_the_file_once_and_checks_before_writing() {
+        let Some((_s, root)) = setup("fsl-save") else { return };
+        let local = root.join("Music").join("t.mp3");
+        std::fs::write(&local, padded_mp3("Old")).unwrap();
+        let path = pp(r"Music\t.mp3");
+        let phone = phone_for_path(&path).unwrap();
+        let before = phone.requests();
+        let mut v = std::collections::BTreeMap::new();
+        v.insert(crate::model::TagField::Title, "New".to_string());
+        let back = crate::batch::update_file_tags(&path, &v, None, None, &Default::default()).unwrap();
+        assert_eq!(back.field(crate::model::TagField::Title), "New", "the saved file read back");
+        assert_eq!(crate::read::read_audio_info(&local, false).field(crate::model::TagField::Title), "New", "the phone file has it");
+        // the start and end, a check of the size before the write, the write
+        assert_eq!(phone.requests() - before, 3);
+    }
+
+    #[test]
+    fn a_reader_opened_before_a_write_does_not_cache_old_bytes() {
+        let Some((_s, root)) = setup("fsl-order") else { return };
+        std::fs::write(root.join("Music").join("o.mp3"), pattern(3000, 0)).unwrap();
+        let path = pp(r"Music\o.mp3");
+        let mut r = open_read(&path).unwrap();
+        let mut b = [0u8; 1];
+        r.read_exact(&mut b).unwrap();
+        let mut w = open_rw(&path).unwrap();
+        w.write_all(&[42]).unwrap();
+        w.finish().unwrap();
+        drop(w);
+        drop(r);
+        open_read(&path).unwrap().read_exact(&mut b).unwrap();
+        assert_eq!(b[0], 42);
+    }
+
+    #[test]
+    fn a_write_finds_a_file_replaced_on_the_phone() {
+        let Some((_s, root)) = setup("fsl-replaced") else { return };
+        let local = root.join("Music").join("x.mp3");
+        std::fs::write(&local, pattern(3000, 0)).unwrap();
+        let path = pp(r"Music\x.mp3");
+        let mut f = open_rw(&path).unwrap();
+        f.read_exact(&mut [0u8; 10]).unwrap(); // the start is now known
+        f.write_all(&[1]).unwrap();
+        f.finish().unwrap();
+        drop(f);
+        std::fs::write(&local, pattern(5000, 4)).unwrap(); // another app, moments later
+        let mut f = open_rw(&path).unwrap();
+        f.seek(SeekFrom::End(-1)).unwrap();
+        f.write_all(&[9]).unwrap();
+        f.finish().unwrap();
+        let mut want = pattern(5000, 4);
+        want[4999] = 9;
+        assert!(std::fs::read(&local).unwrap() == want, "written at the real end");
     }
 
     #[test]

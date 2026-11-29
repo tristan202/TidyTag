@@ -46,6 +46,7 @@ fn tag_scenarios_on_phone_equal_local() {
             let (l, r) = (local.join(f), root.join("Music").join(f));
             std::fs::copy(&src, &l).unwrap();
             std::fs::copy(&src, &r).unwrap();
+            reset_phones(); // changed behind TidyTag's back: what it knew of the file is forgotten
             for path in [l.clone(), pp(&format!(r"Music\{f}"))] {
                 let mut info = crate::read::read_audio_info(&path, true);
                 assert!(info.error.is_empty(), "{f}: {}", info.error);
