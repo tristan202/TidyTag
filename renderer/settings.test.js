@@ -37,3 +37,10 @@ test('players: lines need a name before =', () => {
   assert.deepStrictEqual(SETTINGS.parsePlayers('mp3=C:\\Program Files\\x=y.exe\n=bad\nnoequals\n  *=C:\\p.exe  \n'),
     ['mp3=C:\\Program Files\\x=y.exe', '*=C:\\p.exe']);
 });
+
+// the field shows the open folder when no start folder is set (1.2); unchanged, it stays unset
+test('the shown start folder is not saved unless it was changed', () => {
+  assert.strictEqual(SETTINGS.startFolderValue('', 'C:\\Musik ', 'C:\\Musik'), '');
+  assert.strictEqual(SETTINGS.startFolderValue('', 'D:\\Andet', 'C:\\Musik'), 'D:\\Andet');
+  assert.strictEqual(SETTINGS.startFolderValue('C:\\Musik', 'C:\\Musik', 'C:\\Musik'), 'C:\\Musik');
+});

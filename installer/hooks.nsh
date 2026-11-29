@@ -49,13 +49,18 @@ Var TTMsg
   MessageBox MB_ICONSTOP|MB_OK "$TTMsg" /SD IDOK
 !macroend
 
-!macro NSIS_HOOK_PREINSTALL
-  ; what the Explorer menu was before anything is removed (1.2's uninstaller removes it)
+; What the Explorer menu is when the setup starts: from .onInit (a TidyTag change in
+; tidytag.nsi), as Tauri's reinstall page runs the old uninstaller, which removes the menu,
+; before PREINSTALL; and 1.2's uninstaller removes it too.
+!macro TT_NOTE_MENU
   StrCpy $TTMenuWasOn 0
   ReadRegStr $TTCh HKCU "${TT_MENUKEY}" ""
   ${If} $TTCh != ""
     StrCpy $TTMenuWasOn 1
   ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
   !insertmacro TT_FIND12
   ; a first install: no 1.2 and no earlier 2.x (Tauri keeps its install location key)
   StrCpy $TTFresh 0
@@ -65,24 +70,30 @@ Var TTMsg
     StrCpy $TTFresh 1
   ${EndIf}
   ${If} $TTUninst != ""
-    ; ShellExecute, so an "all users" install can ask for administrator rights
-    ExecShellWait "" "$TTUninst" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" SW_HIDE
-    ; Inno's unins000.exe relaunches itself from Temp and returns at once; it deletes
-    ; TidyTag.exe, the same name as 2.0's, so wait until it has removed itself
-    StrCpy $TTPath $TTUninst
-    StrCpy $TTWait 0
-    ${DoWhile} ${FileExists} "$TTPath"
-      ${If} $TTWait >= 120
-        ${ExitDo}
+    ${If} ${FileExists} "$TTUninst"
+      ; ShellExecute, so an "all users" install can ask for administrator rights
+      ExecShellWait "" "$TTUninst" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" SW_HIDE
+      ; Inno's unins000.exe relaunches itself from Temp and returns at once; it deletes
+      ; TidyTag.exe, the same name as 2.0's, so wait until it has removed itself
+      StrCpy $TTPath $TTUninst
+      StrCpy $TTWait 0
+      ${DoWhile} ${FileExists} "$TTPath"
+        ${If} $TTWait >= 120
+          ${ExitDo}
+        ${EndIf}
+        Sleep 500
+        IntOp $TTWait $TTWait + 1
+      ${Loop}
+      !insertmacro TT_FIND12
+      ${If} $TTUninst != ""
+      ${OrIf} ${FileExists} "$TTPath"
+        !insertmacro TT_MSG_NOT_REMOVED
+        Abort
       ${EndIf}
-      Sleep 500
-      IntOp $TTWait $TTWait + 1
-    ${Loop}
-    !insertmacro TT_FIND12
-    ${If} $TTUninst != ""
-    ${OrIf} ${FileExists} "$TTPath"
-      !insertmacro TT_MSG_NOT_REMOVED
-      Abort
+    ${Else}
+      ; 1.2's folder was deleted by hand: only its entry in Apps is left (a per-user one is
+      ; removed; an "all users" one needs administrator rights and stays)
+      DeleteRegKey HKCU "${TT_V12KEY}"
     ${EndIf}
   ${EndIf}
 !macroend

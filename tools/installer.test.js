@@ -29,6 +29,20 @@ test('hooks: remove 1.2 and wait for it, Explorer menu on/off', () => {
   assert.match(hooks, /--explorer-menu=off/);
 });
 
+// Tauri's reinstall page runs the old uninstaller (which turns the menu off) before PREINSTALL,
+// so the menu's state is noted when the setup starts
+test('the Explorer menu state is noted in .onInit, not after the old version is removed', () => {
+  const onInit = nsi.slice(nsi.indexOf('Function .onInit'), nsi.indexOf('FunctionEnd', nsi.indexOf('Function .onInit')));
+  assert.match(onInit, /!insertmacro TT_NOTE_MENU/);
+  const pre = hooks.slice(hooks.indexOf('!macro NSIS_HOOK_PREINSTALL'), hooks.indexOf('!macroend', hooks.indexOf('!macro NSIS_HOOK_PREINSTALL')));
+  assert.doesNotMatch(pre, /TTMenuWasOn/);
+});
+
+// a 1.2 key whose uninstaller was deleted by hand must not block the setup for good
+test('1.2 is only uninstalled when its uninstaller exists', () => {
+  assert.match(hooks, /\$\{If\} \$\{FileExists\} "\$TTUninst"[\s\S]*ExecShellWait/);
+});
+
 test('config points at both files', () => {
   const n = conf.bundle.windows.nsis;
   assert.strictEqual(n.installMode, 'currentUser');

@@ -493,6 +493,9 @@ Function .onInit
 
   !insertmacro SetContext
 
+  ; TidyTag: note the Explorer menu before the reinstall page runs the old uninstaller (hooks.nsh)
+  !insertmacro TT_NOTE_MENU
+
   ${If} $INSTDIR == "${PLACEHOLDER_INSTALL_DIR}"
     ; Set default install location
     !if "${INSTALLMODE}" == "perMachine"

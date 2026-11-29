@@ -70,7 +70,14 @@
   /** The players box: one "ext=program" per line; a line needs a name before '='. */
   const parsePlayers = (text) => String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l.indexOf('=') > 0);
 
-  return { KEYS, read, changes, parsePlayers };
+  /** The start folder to save: the field shows the open folder when none is set (as 1.2 did),
+   *  and that shown value, left as it is, keeps the setting unset. */
+  const startFolderValue = (saved, field, shown) => {
+    const v = String(field).trim();
+    return saved === '' && v === shown ? '' : v;
+  };
+
+  return { KEYS, read, changes, parsePlayers, startFolderValue };
 });
 
 (function () {
@@ -141,6 +148,7 @@
         }
         a.albumArtist = Number(radio('albumArtist'));
         a.fixedStart = radio('fixedStart') === '1';
+        a.startFolder = S.startFolderValue(before.startFolder, f('startFolder').value, host.folder);
         a.lang = radio('lang') ?? '';
         a.explorerMenu = f('explorerMenu').checked;
         a.subfolders = f('subfolders').checked;
