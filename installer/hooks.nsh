@@ -58,18 +58,20 @@ Var TTMsg
   ${If} $TTCh != ""
     StrCpy $TTMenuWasOn 1
   ${EndIf}
+  ; an earlier 2.x is still installed: Tauri's uninstaller keeps its install location key, so
+  ; the exe must be there too (1.2 is checked in PREINSTALL)
+  StrCpy $TTFresh 1
+  ReadRegStr $TTPath HKCU "${MANUPRODUCTKEY}" ""
+  ${If} $TTPath != ""
+  ${AndIf} ${FileExists} "$TTPath\${MAINBINARYNAME}.exe"
+    StrCpy $TTFresh 0
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro TT_FIND12
-  ; a first install: no 1.2 and no earlier 2.x (Tauri keeps its install location key)
-  StrCpy $TTFresh 0
-  ReadRegStr $TTCh HKCU "${MANUPRODUCTKEY}" ""
-  ${If} $TTUninst == ""
-  ${AndIf} $TTCh == ""
-    StrCpy $TTFresh 1
-  ${EndIf}
   ${If} $TTUninst != ""
+    StrCpy $TTFresh 0 ; an upgrade from 1.2: its menu choice was noted in .onInit
     ${If} ${FileExists} "$TTUninst"
       ; ShellExecute, so an "all users" install can ask for administrator rights
       ExecShellWait "" "$TTUninst" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" SW_HIDE

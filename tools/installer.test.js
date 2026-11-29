@@ -38,6 +38,16 @@ test('the Explorer menu state is noted in .onInit, not after the old version is 
   assert.doesNotMatch(pre, /TTMenuWasOn/);
 });
 
+// Tauri's uninstaller keeps its install location key, so "installed" means the exe is still there,
+// checked at start before the reinstall page runs the old uninstaller
+test('a first install is decided in .onInit by the installed exe, not the leftover key', () => {
+  const note = hooks.slice(hooks.indexOf('!macro TT_NOTE_MENU'), hooks.indexOf('!macroend', hooks.indexOf('!macro TT_NOTE_MENU')));
+  assert.match(note, /ReadRegStr \$TTPath HKCU "\$\{MANUPRODUCTKEY\}" ""/);
+  assert.match(note, /\$\{FileExists\} "\$TTPath\\\$\{MAINBINARYNAME\}\.exe"/);
+  const pre = hooks.slice(hooks.indexOf('!macro NSIS_HOOK_PREINSTALL'), hooks.indexOf('!macroend', hooks.indexOf('!macro NSIS_HOOK_PREINSTALL')));
+  assert.doesNotMatch(pre, /MANUPRODUCTKEY/);
+});
+
 // a 1.2 key whose uninstaller was deleted by hand must not block the setup for good
 test('1.2 is only uninstalled when its uninstaller exists', () => {
   assert.match(hooks, /\$\{If\} \$\{FileExists\} "\$TTUninst"[\s\S]*ExecShellWait/);
