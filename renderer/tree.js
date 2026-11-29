@@ -30,6 +30,10 @@
       el.querySelector('.tcaret').addEventListener('click', (ev) => { ev.stopPropagation(); toggle(n); });
       el.addEventListener('click', () => select(n, true));
       el.addEventListener('dblclick', () => toggle(n));
+    el.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      if (n.kind === 'phone') window.TREE.onPhoneMenu?.(n, ev);
+    });
       n.el = el;
       box.appendChild(el);
     }

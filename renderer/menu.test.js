@@ -27,3 +27,15 @@ test("1.2's 27 columns", () => {
   assert.strictEqual(D.columns.length, 27);
   assert.strictEqual(D.columns[1].caption, 'Filnavn');
 });
+
+// a phone in the folder tree is removed from its right-click menu, in every language
+test('Fjern telefon has an action and texts in all 7 languages', () => {
+  const I18N = require('./strings.js');
+  assert.ok(D.actions.aRemovePhone, 'aRemovePhone action');
+  const texts = [D.actions.aRemovePhone.text, D.rs.rsFjernTelefon, D.rs.rsFjernTelefonSpm];
+  for (const lang of ['en', 'de', 'fr', 'it', 'sv', 'es']) {
+    I18N.setLang(lang);
+    for (const s of texts) assert.notStrictEqual(I18N.t(s), s, `: ${s}`);
+  }
+  I18N.setLang('da');
+});

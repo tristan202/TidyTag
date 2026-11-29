@@ -80,6 +80,7 @@
     phoneDiscover: () => invoke('phone_discover'),
     phonePair: (index, code) => invoke('phone_pair', { index, code }),
     phoneReach: (path) => invoke('phone_reach', { path }),
+    phoneForget: (name) => invoke('phone_forget', { name }),
     phoneOpenFolder: (caption) => invoke('phone_open_folder', { caption }),
     phoneDownload: (key, title) => invoke('phone_download', { key, title }),
     mirrorEnter: (folder) => invoke('mirror_enter', { folder }),

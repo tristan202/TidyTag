@@ -93,6 +93,7 @@
 
   // ---------- navigation and scanning ----------
   // ---------- phones (phase 9a) ----------
+  let phoneMenuNode = null; // the phone right-clicked in the folder tree (aRemovePhone)
   // from: PhoneTreeError
   function phoneError(e) {
     state.message = PHONE.errText(e, t);
@@ -1562,6 +1563,15 @@
       reloadTree: () => TREE.reload(),
       navigate: (p) => navigate(p),
     }),
+    // the phone right-clicked in the folder tree
+    aRemovePhone: () => phoneMenuNode && PHONE.removePhone({
+      folder: state.folder,
+      confirm: (name) => DIALOG.confirm(t(RS.rsFjernTelefon), t(RS.rsFjernTelefonSpm, name)),
+      stopScan: () => { if (state.scanning) API.scanCancel(); },
+      forget: (name) => API.phoneForget(name),
+      navigate: (p) => navigate(p),
+      reloadTree: () => TREE.reload(),
+    }, phoneMenuNode).catch((e) => { state.message = PHONE.errText(e, t); updateStatus(); }),
     aToken: tokenAction,
     // phase 10
     aSettings: () => SETTINGS.show({
@@ -1700,6 +1710,7 @@
     $('#address').addEventListener('keydown', (e) => { if (e.key === 'Enter') navigate(e.target.value.trim()); });
     $('#address').addEventListener('change', (e) => { if (state.history.includes(e.target.value)) navigate(e.target.value); });
     TREE.onPhoneError = phoneError;
+    TREE.onPhoneMenu = (n, ev) => { phoneMenuNode = n; MENU.popup([{ ref: 'aRemovePhone' }], ev.clientX, ev.clientY); };
     await TREE.init($('#tree'), (path) => navigate(path, { fromTree: true }));
     const last = PHONE.startFolder(get('Main', 'FixedStartFolder', '0') === '1' && get('Main', 'StartFolder') ? get('Main', 'StartFolder') : get('Main', 'LastFolder'));
     const given = await API.startPaths(); // from Explorer's "Åbn i TidyTag"

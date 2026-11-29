@@ -34,6 +34,15 @@
    "phase": 9,
    "check": false
   },
+  "aRemovePhone": {
+   "id": "aRemovePhone",
+   "text": "Fjern telefon...",
+   "hint": "Fjern den parrede telefon fra TidyTag",
+   "shortcut": "",
+   "icon": "",
+   "phase": 9,
+   "check": false
+  },
   "aRefresh": {
    "id": "aRefresh",
    "text": "Opdater fillisten",
@@ -1646,6 +1655,8 @@
   "-"
  ],
  "rs": {
+  "rsFjernTelefon": "Fjern telefon",
+  "rsFjernTelefonSpm": "Fjern %s fra TidyTag? Den skal parres igen for at kunne bruges.",
   "rsAlleFilerIListenD": "Alle filer i listen (%d)",
   "rsVaelgMindstEnKolonne": "Vælg mindst én kolonne.",
   "rsEksportenMislykkedes": "Eksporten mislykkedes:",

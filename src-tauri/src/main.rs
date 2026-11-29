@@ -138,6 +138,7 @@ fn main() {
             exportcmd::read_table,
             phone::phone_discover,
             phone::phone_pair,
+            phone::phone_forget,
             phone::phone_reach,
             usb::phone_open_folder,
             usb::phone_download,
