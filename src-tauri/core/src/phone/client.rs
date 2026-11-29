@@ -356,11 +356,16 @@ pub fn discover(timeout_ms: u64, port: u16) -> Vec<PhoneInfo> {
     out
 }
 
+/// What the phone lists this pairing as: the program, then the PC.
+fn pair_name(computer: &str) -> String {
+    if computer.is_empty() { "TidyTag".into() } else { format!("TidyTag ({computer})") }
+}
+
 /// The token, or None for a wrong code (or a closed pairing).
 // from: PairPhone
 pub fn pair(info: &PhoneInfo, code: &str) -> Option<String> {
     let p = Phone::new(info.clone(), "");
-    let pc = std::env::var("COMPUTERNAME").unwrap_or_default();
+    let pc = pair_name(&std::env::var("COMPUTERNAME").unwrap_or_default());
     let (status, b) = p.request("POST", "/v1/pair", &[], json!({ "code": code, "pcName": pc }).to_string().as_bytes()).ok()?;
     if status != 200 {
         return None;
@@ -462,6 +467,13 @@ mod tests {
         assert!(!t.contains(&std::net::Ipv4Addr::new(192, 168, 1, 0)) && !t.contains(&std::net::Ipv4Addr::new(192, 168, 1, 255)));
         assert!(sweep_targets(std::net::Ipv4Addr::new(169, 254, 83, 107)).is_empty(), "no sweep on link-local");
         assert!(sweep_targets(std::net::Ipv4Addr::new(8, 8, 8, 8)).is_empty(), "only private nets");
+    }
+
+    /// The phone lists pairings by this name, so it says which program paired
+    #[test]
+    fn pair_name_names_the_program() {
+        assert_eq!(pair_name("LAPTOP"), "TidyTag (LAPTOP)");
+        assert_eq!(pair_name(""), "TidyTag");
     }
 
     #[test]
