@@ -4,8 +4,12 @@ use crate::model::AudioInfo;
 use crate::read::{is_audio_file, read_audio_info};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 pub const BATCH: usize = 200;
+
+/// a slow folder (a phone) still hands over what it has read this often
+const FLUSH: Duration = Duration::from_millis(250);
 
 /// phone files whose tag parts are fetched in one request
 // from: PrefetchChunk
@@ -50,10 +54,22 @@ fn collect(dir: &Path, subfolders: bool, cancel: &AtomicBool, out: &mut Vec<Path
 /// Lists the audio files, then reads them (without picture data) and hands them over in
 /// batches of `BATCH`. Checks `cancel` between files. Returns the number of files read and
 /// 1.2's ErrorText ('' or the phone error that stopped the scan; what was read is kept).
+/// A smaller batch goes out when `FLUSH` has passed, so a slow phone folder fills in steadily.
 pub fn scan(
     dir: &Path,
     subfolders: bool,
     cancel: &AtomicBool,
+    on_batch: impl FnMut(Vec<AudioInfo>),
+    on_progress: impl FnMut(usize, usize),
+) -> (usize, String) {
+    scan_with(dir, subfolders, cancel, FLUSH, on_batch, on_progress)
+}
+
+fn scan_with(
+    dir: &Path,
+    subfolders: bool,
+    cancel: &AtomicBool,
+    flush: Duration,
     mut on_batch: impl FnMut(Vec<AudioInfo>),
     mut on_progress: impl FnMut(usize, usize),
 ) -> (usize, String) {
@@ -63,6 +79,7 @@ pub fn scan(
     on_progress(0, total);
     let mut batch = Vec::with_capacity(BATCH);
     let mut done = 0;
+    let mut last = Instant::now();
     for (i, f) in files.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             break;
@@ -76,9 +93,10 @@ pub fn scan(
         }
         batch.push(read_audio_info(f, false));
         done += 1;
-        if batch.len() == BATCH {
+        if batch.len() == BATCH || last.elapsed() >= flush {
             on_batch(std::mem::take(&mut batch));
             on_progress(done, total);
+            last = Instant::now();
         }
     }
     if !batch.is_empty() {
@@ -106,9 +124,20 @@ mod tests {
     fn scan_streams_batches() {
         let d = folder("batches", 450);
         let mut sizes = Vec::new();
-        let (n, _) = scan(&d, false, &AtomicBool::new(false), |b| sizes.push(b.len()), |_, _| {});
+        let (n, _) = scan_with(&d, false, &AtomicBool::new(false), Duration::MAX, |b| sizes.push(b.len()), |_, _| {});
         assert_eq!(n, 450);
         assert_eq!(sizes, vec![200, 200, 50]);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn slow_scan_hands_over_by_time() {
+        let d = folder("bytime", 5);
+        let mut sizes = Vec::new();
+        let mut progress = Vec::new();
+        scan_with(&d, false, &AtomicBool::new(false), Duration::ZERO, |b| sizes.push(b.len()), |done, _| progress.push(done));
+        assert_eq!(sizes, vec![1, 1, 1, 1, 1]);
+        assert_eq!(progress, vec![0, 1, 2, 3, 4, 5]);
         std::fs::remove_dir_all(d).unwrap();
     }
 

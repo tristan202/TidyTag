@@ -188,6 +188,7 @@
   API.on('scan-progress', (msg) => {
     if (msg.scanId !== state.scanId) return;
     state.message = t('Læser tags: %d af %d filer...', msg.done, msg.total);
+    Object.assign($('#sb-progress'), { max: msg.total || 1, value: msg.done, hidden: false });
     updateStatus();
   });
   // ---------- saving from the multi tab (1.2's ButtonMultiSaveClick / WriteFieldsBatch) ----------
@@ -278,6 +279,7 @@
   API.on('scan-done', (msg) => {
     if (msg.scanId !== state.scanId) return;
     state.scanning = false;
+    $('#sb-progress').hidden = true;
     state.message = msg.error ? PHONE.errText(msg.error, t) : ''; // from: ErrorText → SetMessage
     if (bool('View', 'AutoFitColumns', false)) autoFit();
     applyPendingSelect(false);
