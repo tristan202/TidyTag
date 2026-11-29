@@ -52,9 +52,11 @@ if (-not $NoApk) {
   # signing key: the user's own %USERPROFILE%\.tidytag\release.properties with keystore, storePassword,
   # keyAlias, keyPassword (never in the repository); without it a debug-signed APK is made
   $props = "$env:USERPROFILE\.tidytag\release.properties"
-  $java = "$env:LOCALAPPDATA\TidyTagBuildTools\jdk17"
+  # in %USERPROFILE%, not %LOCALAPPDATA%: what the Claude app writes there is only visible to it
+  $java = "$env:USERPROFILE\TidyTagBuildTools\jdk17"
   # the companion builds with JDK 17 (Gradle toolchain); another JAVA_HOME, e.g. JDK 21, fails
-  if (Test-Path $java) { $env:JAVA_HOME = $java }
+  if (-not (Test-Path "$java\bin\java.exe")) { throw "JDK 17 not found in $java" }
+  $env:JAVA_HOME = $java
   $apk = "$out\TidyTag-Companion-$version.apk"
   if (Test-Path $props) {
     $p = @{}
