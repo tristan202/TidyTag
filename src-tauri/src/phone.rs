@@ -7,7 +7,7 @@ use serde::Serialize;
 use std::path::Path;
 use std::sync::Mutex;
 use tauri::State;
-use tidytag_core::phone::client::{discover, pair, save_paired, PhoneInfo};
+use tidytag_core::phone::client::{discover, forget, pair, save_paired, PhoneInfo};
 
 /// What the last search found (the pairing dialog picks one by index).
 #[derive(Default)]
@@ -43,6 +43,15 @@ pub async fn phone_pair(writes: State<'_, WriteState>, state: State<'_, PhoneSta
     save_paired(&info, &token);
     tidytag_core::fsl::reset_phones();
     Ok(true)
+}
+
+/// Removes the paired phone `name` from [Phones] and drops the open connections.
+#[tauri::command]
+pub async fn phone_forget(writes: State<'_, WriteState>, name: String) -> Result<(), String> {
+    let _busy = writes.claim()?;
+    tauri::async_runtime::spawn_blocking(move || forget(&name)).await.map_err(|e| e.to_string())?;
+    tidytag_core::fsl::reset_phones();
+    Ok(())
 }
 
 /// Err with 1.2's text when the phone of `path` cannot be reached (the status bar shows it).
