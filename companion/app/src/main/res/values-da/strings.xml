@@ -16,6 +16,8 @@
     <string name="paired_pcs">Parrede pc\'er</string>
     <string name="no_pcs">Ingen endnu</string>
     <string name="remove">Fjern</string>
+    <string name="last_used">Sidst brugt: %1$s</string>
+    <string name="not_used">Ikke brugt siden opdateringen</string>
     <string name="channel">TidyTag-server</string>
     <string name="notification">TidyTag Companion kører</string>
     <string name="language">Sprog</string>

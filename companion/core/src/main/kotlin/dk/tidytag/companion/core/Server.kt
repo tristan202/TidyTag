@@ -63,7 +63,9 @@ class CompanionServer(
         val post = s.method == Method.POST
 
         if (s.uri == "/v1/pair" && post) return pair(String(body(s, 4096), Charsets.UTF_8))
-        if (!tokens.isValid(s.headers["x-tidytag-token"])) return error(Response.Status.UNAUTHORIZED, "not paired")
+        val token = s.headers["x-tidytag-token"]
+        if (token == null || !tokens.isValid(token)) return error(Response.Status.UNAUTHORIZED, "not paired")
+        tokens.touch(token)
 
         when (s.uri) {
             "/v1/list" -> return ok(Json.arr(storage.list(arg("path")).map(::entryJson)))

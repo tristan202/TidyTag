@@ -3,25 +3,35 @@ package dk.tidytag.companion.core
 import java.io.File
 import java.security.SecureRandom
 
-/** Paired PCs (token = their name) and the current pairing code; kept in file when given. */
+/** A paired PC; lastUsed is epoch millis, 0 when unknown (paired before it was recorded). */
+data class PairedPc(val token: String, val name: String, val lastUsed: Long)
+
+/** Paired PCs and the current pairing code; kept in file when given (token\tname\tlastUsed lines). */
 class TokenStore(private val file: File?) {
     private val random = SecureRandom()
-    private val tokens = linkedMapOf<String, String>() // token -> PC name
+    private val tokens = linkedMapOf<String, PairedPc>()
     var pairingCode: String = newCode()
         private set
 
     init {
         file?.takeIf { it.isFile }?.readLines()?.forEach { line ->
-            val t = line.split('\t', limit = 2)
-            if (t.size == 2) tokens[t[0]] = t[1]
+            val t = line.split('\t', limit = 3)
+            if (t.size >= 2) tokens[t[0]] = PairedPc(t[0], t[1], t.getOrNull(2)?.toLongOrNull() ?: 0)
         }
     }
 
     @Synchronized fun isValid(token: String?): Boolean = token != null && tokens.containsKey(token)
 
-    @Synchronized fun add(token: String, pcName: String = "") {
-        tokens[token] = pcName
+    @Synchronized fun add(token: String, pcName: String = "", now: Long = System.currentTimeMillis()) {
+        tokens[token] = PairedPc(token, pcName.replace(Regex("[\t\r\n]"), " "), now)
         save()
+    }
+
+    /** A request with this token: kept in memory, saved only on the first use of a new (UTC) day. */
+    @Synchronized fun touch(token: String, now: Long = System.currentTimeMillis()) {
+        val pc = tokens[token] ?: return
+        tokens[token] = pc.copy(lastUsed = now)
+        if (pc.lastUsed / DAY != now / DAY) save()
     }
 
     @Synchronized fun remove(token: String) {
@@ -29,7 +39,7 @@ class TokenStore(private val file: File?) {
         save()
     }
 
-    @Synchronized fun paired(): List<Pair<String, String>> = tokens.map { it.key to it.value }
+    @Synchronized fun paired(): List<PairedPc> = tokens.values.toList()
 
     @Synchronized fun rotateCode() { pairingCode = newCode() }
 
@@ -61,6 +71,8 @@ class TokenStore(private val file: File?) {
     private fun newCode() = "%06d".format(random.nextInt(1_000_000))
 
     private fun save() {
-        file?.writeText(tokens.entries.joinToString("") { "${it.key}\t${it.value}\n" })
+        file?.writeText(tokens.values.joinToString("") { "${it.token}\t${it.name}\t${it.lastUsed}\n" })
     }
+
+    private companion object { const val DAY = 86_400_000L }
 }

@@ -249,13 +249,19 @@ class MainActivity : Activity() {
         pcs.removeAllViews()
         val paired = tokens.paired()
         if (paired.isEmpty()) pcs.addView(text(16f, R.color.muted).apply { text = getString(R.string.no_pcs) })
-        for ((token, name) in paired) {
+        for (pc in paired) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4))
             }
-            row.addView(text(16f).apply { text = name.ifEmpty { "PC" } },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(button(getString(R.string.remove), false) { tokens.remove(token); update() },
+            val label = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            label.addView(text(16f).apply { text = pc.name.ifEmpty { "PC" } })
+            label.addView(text(13f, R.color.muted).apply {
+                text = if (pc.lastUsed > 0)
+                    getString(R.string.last_used, android.text.format.DateFormat.getDateFormat(this@MainActivity).format(java.util.Date(pc.lastUsed)))
+                else getString(R.string.not_used)
+            })
+            row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(button(getString(R.string.remove), false) { tokens.remove(pc.token); update() },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)))
             pcs.addView(row)
         }

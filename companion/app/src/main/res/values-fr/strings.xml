@@ -16,6 +16,8 @@
     <string name="paired_pcs">PC associés</string>
     <string name="no_pcs">Aucun pour l\'instant</string>
     <string name="remove">Retirer</string>
+    <string name="last_used">Dernière utilisation : %1$s</string>
+    <string name="not_used">Pas utilisé depuis la mise à jour</string>
     <string name="channel">Serveur TidyTag</string>
     <string name="notification">TidyTag Companion est actif</string>
     <string name="language">Langue</string>
