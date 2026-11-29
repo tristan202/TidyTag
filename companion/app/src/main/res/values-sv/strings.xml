@@ -16,6 +16,8 @@
     <string name="paired_pcs">Parkopplade datorer</string>
     <string name="no_pcs">Inga ännu</string>
     <string name="remove">Ta bort</string>
+    <string name="last_used">Senast använd: %1$s</string>
+    <string name="not_used">Inte använd sedan uppdateringen</string>
     <string name="channel">TidyTag-server</string>
     <string name="notification">TidyTag Companion körs</string>
     <string name="language">Språk</string>

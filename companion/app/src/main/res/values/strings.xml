@@ -17,6 +17,8 @@
     <string name="paired_pcs">Paired PCs</string>
     <string name="no_pcs">None yet</string>
     <string name="remove">Remove</string>
+    <string name="last_used">Last used: %1$s</string>
+    <string name="not_used">Not used since the update</string>
     <string name="channel">TidyTag server</string>
     <string name="notification">TidyTag Companion is running</string>
     <string name="language">Language</string>
