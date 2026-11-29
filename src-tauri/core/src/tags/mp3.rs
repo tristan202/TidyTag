@@ -62,25 +62,44 @@ fn parse_mpeg_header(b: &[u8], p: usize) -> Option<MpegHeader> {
     Some(MpegHeader { version, layer, bitrate, sample_rate, mono, frame_len, samples_per_frame })
 }
 
-// from: ReadMpegAudio
-fn read_mpeg_audio<R: Read + Seek>(s: &mut R, info: &mut AudioInfo, audio_start: u64, audio_end: u64) -> std::io::Result<()> {
-    let b = read_at(s, audio_start, 256 * 1024)?;
-    let mut found = None;
+/// what is read first: the first frame is nearly always at the start (a phone pays per byte)
+const FIRST_LOOK: u64 = 16 * 1024;
+/// 1.2's search window
+const MAX_LOOK: u64 = 256 * 1024;
+
+/// The first frame with a matching frame right after it, unless the buffer ends first.
+/// Err when `more` (the file goes on) and the answer could change with a bigger buffer.
+fn find_frame(b: &[u8], more: bool) -> Result<Option<(usize, MpegHeader)>, ()> {
     let mut i = 0usize;
     while i + 4 <= b.len() {
-        if let Some(h) = parse_mpeg_header(&b, i) {
-            // Require a second frame right after, unless the buffer ends first.
+        if let Some(h) = parse_mpeg_header(b, i) {
             let next = i as i64 + h.frame_len;
-            let ok = next + 4 > b.len() as i64
-                || parse_mpeg_header(&b, next as usize).is_some_and(|h2| h2.sample_rate == h.sample_rate && h2.layer == h.layer);
-            if ok {
-                found = Some(h);
-                break;
+            // the Xing/VBRI fields must be in the buffer too
+            if more && (next + 4 > b.len() as i64 || i + 64 > b.len()) {
+                return Err(());
+            }
+            if next + 4 > b.len() as i64
+                || parse_mpeg_header(b, next as usize).is_some_and(|h2| h2.sample_rate == h.sample_rate && h2.layer == h.layer)
+            {
+                return Ok(Some((i, h)));
             }
         }
         i += 1;
     }
-    let Some(h) = found else { return Ok(()) };
+    if more { Err(()) } else { Ok(None) }
+}
+
+// from: ReadMpegAudio
+fn read_mpeg_audio<R: Read + Seek>(s: &mut R, info: &mut AudioInfo, audio_start: u64, audio_end: u64) -> std::io::Result<()> {
+    let mut b = read_at(s, audio_start, FIRST_LOOK)?;
+    let found = match find_frame(&b, b.len() as u64 == FIRST_LOOK) {
+        Ok(f) => f,
+        Err(()) => {
+            b = read_at(s, audio_start, MAX_LOOK)?;
+            find_frame(&b, false).unwrap_or(None)
+        }
+    };
+    let Some((i, h)) = found else { return Ok(()) };
 
     let ver = if h.version == 25 { "2.5".to_string() } else { h.version.to_string() };
     info.codec = format!("MPEG-{} Layer {}", ver, &"III"[..h.layer as usize]);
@@ -153,5 +172,48 @@ mod tests {
         assert!((info.duration - 26.1224).abs() < 0.001, "{}", info.duration);
         assert_eq!(info.sample_rate, 44100);
         assert_eq!(info.channels, 2);
+    }
+
+    /// Counts the bytes read, as a phone pays for each one.
+    struct Counting(Cursor<Vec<u8>>, usize);
+    impl Read for Counting {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let n = self.0.read(buf)?;
+            self.1 += n;
+            Ok(n)
+        }
+    }
+    impl Seek for Counting {
+        fn seek(&mut self, p: std::io::SeekFrom) -> std::io::Result<u64> {
+            self.0.seek(p)
+        }
+    }
+
+    /// `junk` bytes, then 128 kbit/s CBR frames up to about 1 MB
+    fn cbr(junk: usize) -> Vec<u8> {
+        let mut b = vec![0u8; junk];
+        while b.len() < 1_000_000 {
+            let mut f = vec![0u8; 417];
+            f[..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x00]);
+            b.extend(f);
+        }
+        b
+    }
+
+    #[test]
+    fn audio_properties_read_only_the_start() {
+        let mut s = Counting(Cursor::new(cbr(0)), 0);
+        let mut info = AudioInfo::new(PathBuf::new(), false);
+        read(&mut s, &mut info).unwrap();
+        assert_eq!(info.bitrate, 128);
+        assert!(s.1 <= 20_000, "read {} bytes", s.1);
+    }
+
+    #[test]
+    fn audio_found_after_long_junk() {
+        let mut info = AudioInfo::new(PathBuf::new(), false);
+        read(&mut Cursor::new(cbr(100_000)), &mut info).unwrap();
+        assert_eq!(info.codec, "MP3");
+        assert_eq!(info.bitrate, 128);
     }
 }

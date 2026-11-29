@@ -90,6 +90,7 @@ pub struct Phone {
     inner: Mutex<Inner>,
     token: String,
     sent: AtomicI64,
+    requests: AtomicI64,
 }
 
 /// One HTTP/1.1 request on its own connection (Connection: close), with 15 s timeouts per
@@ -147,6 +148,7 @@ impl Phone {
             inner: Mutex::new(Inner { info, down_until: None, last_probe: Instant::now() }),
             token: token.into(),
             sent: AtomicI64::new(0),
+            requests: AtomicI64::new(0),
         }
     }
 
@@ -155,6 +157,11 @@ impl Phone {
     }
 
     /// Bytes sent in request bodies (the tests check that rewrites do not upload audio).
+    /// requests sent so far (each one a round trip to the phone)
+    pub fn requests(&self) -> i64 {
+        self.requests.load(Ordering::SeqCst)
+    }
+
     pub fn bytes_sent(&self) -> i64 {
         self.sent.load(Ordering::SeqCst)
     }
@@ -170,6 +177,7 @@ impl Phone {
         let head = format!("{method} {target} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n{auth}\r\nContent-Length: {}\r\n\r\n", body.len());
         let r = http(host, port, &head, body)?;
         self.sent.fetch_add(body.len() as i64, Ordering::SeqCst);
+        self.requests.fetch_add(1, Ordering::SeqCst);
         Ok(r)
     }
 

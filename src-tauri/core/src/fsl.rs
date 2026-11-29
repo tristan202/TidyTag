@@ -19,6 +19,8 @@ const FLUSH_AT: usize = 1024 * 1024;
 const PEEK_HEAD: usize = 65536;
 const PEEK_TAIL: usize = 8192;
 const PEEK_BATCH: usize = 100;
+/// a prefetched file this new is read without asking the phone for its size and date again
+const PEEK_FRESH: std::time::Duration = std::time::Duration::from_secs(10);
 const FORBIDDEN: &str = "\\:*?\"<>|";
 const TEMP_EXT: &str = ".tidytag-tmp";
 
@@ -27,6 +29,7 @@ struct PeekEntry {
     mtime: i64,
     head: Vec<u8>,
     tail: Vec<u8>,
+    at: std::time::Instant,
 }
 
 static PHONES: Mutex<Option<HashMap<String, Arc<Phone>>>> = Mutex::new(None);
@@ -162,14 +165,23 @@ impl PhoneStream {
         if create {
             s.phone.create_file(&rel)?;
         } else {
-            let e = s.phone.stat(&rel)?.filter(|e| !e.is_dir).ok_or_else(|| format!("Unable to open file \"{}\"", path.display()))?;
-            s.size = e.size;
-            s.orig_size = e.size;
+            // what prefetch_tags fetched for a read: used once. Fetched moments ago it is taken
+            // as it is (a scan then needs no request per file); older, only if the file has
+            // not changed on the phone since
+            let peek = if writable { None } else { take_peek(path) };
+            let fresh = peek.as_ref().is_some_and(|p| p.at.elapsed() < PEEK_FRESH);
+            let (size, mtime) = match &peek {
+                Some(p) if fresh => (p.size, p.mtime),
+                _ => {
+                    let e = s.phone.stat(&rel)?.filter(|e| !e.is_dir).ok_or_else(|| format!("Unable to open file \"{}\"", path.display()))?;
+                    (e.size, e.mtime)
+                }
+            };
+            s.size = size;
+            s.orig_size = size;
             s.in_place = writable;
-            // what prefetch_tags fetched for a read: used once, and only if the file has not
-            // changed on the phone since
-            if let Some(p) = take_peek(path) {
-                if !writable && p.size == s.size && p.mtime == e.mtime {
+            if let Some(p) = peek {
+                if p.size == size && p.mtime == mtime {
                     s.tail_start = s.size - p.tail.len() as i64;
                     s.head = p.head;
                     s.tail = p.tail;
@@ -294,6 +306,10 @@ impl Read for PhoneStream {
                 // nothing (more) at pos: the file shrank on the phone since it was opened
                 if self.win_start + self.win.len() as i64 <= self.pos {
                     break;
+                }
+                // the file's start is kept apart: tag readers come back to it after the end
+                if start == 0 && self.head.is_empty() {
+                    self.head = std::mem::take(&mut self.win);
                 }
                 continue;
             }
@@ -619,7 +635,7 @@ pub fn prefetch_tags(files: &[PathBuf]) -> Result<(), String> {
         let map = g.get_or_insert_with(HashMap::new);
         for pk in r {
             if let Some(i) = rels.iter().position(|x| *x == pk.path) {
-                map.insert(key(batch[i]), PeekEntry { size: pk.size, mtime: pk.mtime, head: pk.head, tail: pk.tail });
+                map.insert(key(batch[i]), PeekEntry { size: pk.size, mtime: pk.mtime, head: pk.head, tail: pk.tail, at: std::time::Instant::now() });
             }
         }
         Ok::<(), String>(())
@@ -862,8 +878,52 @@ mod tests {
         std::fs::write(&c, pattern(3000, 9)).unwrap();
         std::fs::File::options().write(true).open(&c).unwrap()
             .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1262304000)).unwrap();
+        age_peeks();
         open_read(&pp(r"Music\c.mp3")).unwrap().read_exact(&mut b).unwrap();
         assert_eq!(b[0], pattern(1, 9)[0], "a file changed on the phone is read anew");
+    }
+
+    /// makes every prefetched entry older than PEEK_FRESH
+    fn age_peeks() {
+        for e in PEEKS.lock().unwrap().as_mut().unwrap().values_mut() {
+            e.at -= PEEK_FRESH;
+        }
+    }
+
+    #[test]
+    fn start_and_end_are_read_once() {
+        let Some((_s, root)) = setup("fsl-ends") else { return };
+        let data = pattern(300000, 3);
+        std::fs::write(root.join("Music").join("e.mp3"), &data).unwrap();
+        let path = pp(r"Music\e.mp3");
+        let phone = phone_for_path(&path).unwrap();
+        let before = phone.requests();
+        let mut f = open_read(&path).unwrap();
+        let mut b = vec![0u8; 100];
+        f.read_exact(&mut b).unwrap(); // the tag at the start
+        f.seek(SeekFrom::End(-128)).unwrap();
+        f.read_exact(&mut b).unwrap(); // ID3v1 at the end
+        assert_eq!(b, data[data.len() - 128..data.len() - 28]);
+        f.seek(SeekFrom::Start(10)).unwrap();
+        f.read_exact(&mut b).unwrap(); // the start again (the audio after the tag)
+        assert_eq!(b, data[10..110]);
+        assert_eq!(phone.requests() - before, 3, "stat, start, end");
+    }
+
+    #[test]
+    fn fresh_prefetch_needs_no_stat() {
+        let Some((_s, root)) = setup("fsl-fresh") else { return };
+        std::fs::write(root.join("Music").join("f.mp3"), pattern(3000, 0)).unwrap();
+        let path = pp(r"Music\f.mp3");
+        prefetch_tags(&[path.clone()]).unwrap();
+        let phone = phone_for_path(&path).unwrap();
+        let before = phone.requests();
+        let mut f = open_read(&path).unwrap();
+        let mut b = vec![0u8; 3000];
+        f.read_exact(&mut b).unwrap();
+        assert_eq!(b, pattern(3000, 0));
+        assert_eq!(f.len(), 3000);
+        assert_eq!(phone.requests(), before, "served from the prefetch alone");
     }
 
     #[test]
