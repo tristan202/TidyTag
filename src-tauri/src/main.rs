@@ -11,6 +11,7 @@ mod files;
 mod rename;
 mod player;
 mod shell;
+mod update;
 mod web;
 
 use tauri::{Emitter, Manager};
@@ -60,6 +61,8 @@ fn main() {
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::PendingUpdate::default())
         .manage(commands::ScanState::default())
         .manage(commands::WriteState::default())
         .manage(analysis::AnalysisState::default())
@@ -146,6 +149,8 @@ fn main() {
             usb::mirror_sync,
             usb::mirror_renamed,
             rename::mask_fields_cmd,
+            update::update_check,
+            update::update_install,
         ])
         .run(tauri::generate_context!())
         .expect("TidyTag could not start");

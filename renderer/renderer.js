@@ -232,20 +232,25 @@
   };
   for (const k of ['saveTag', 'coverFromTags', 'coverAsFolder', 'resizeFolderCovers', 'writeFile', 'executeRename',
     'undoRename', 'renameOne', 'recycle', 'copyMove', 'savePlaylist']) API[k] = counted(API[k]);
-  API.window().onCloseRequested(async (ev) => { // Tauri waits for this before it closes
+  /** Whether TidyTag may close now (on closing, and before an update's installer closes it). */
+  async function mayClose() {
     const action = SAVE.closeAction(state, TAGEDITOR.isOpen());
     if (action === 'wait') {
-      ev.preventDefault();
       DIALOG.info(t('Vent, til gemningen er færdig.'));
-      return;
+      return false;
     }
-    if (action === 'ask' && !(await TAGEDITOR.closeQuery())) { ev.preventDefault(); return; }
+    if (action === 'ask' && !(await TAGEDITOR.closeQuery())) return false;
     // from: FormCloseQuery — what the working copy still holds goes to the phone first
     if (state.mirror) {
       const text = PHONE.closeSync(await mirrorSync(true), t);
-      if (text && !(await DIALOG.confirm(t(RS.rsTelefon), text))) ev.preventDefault();
+      if (text && !(await DIALOG.confirm(t(RS.rsTelefon), text))) return false;
     }
+    return true;
+  }
+  API.window().onCloseRequested(async (ev) => { // Tauri waits for this before it closes
+    if (!(await mayClose())) ev.preventDefault();
   });
+  const updateHost = { get, save, mayClose, message: (m) => { state.message = m; updateStatus(); } };
 
   API.on('write-progress', (msg) => {
     if (msg.batchId !== state.batchId) return;
@@ -1555,6 +1560,7 @@
     aGenres: editGenres,
     aKeys: showShortcuts,
     aAbout: showAbout,
+    aUpdate: () => UPDATE.check(updateHost),
     // phase 6
     aWeb: webLookup,
     aExport: exportImport,
@@ -1718,6 +1724,7 @@
     const given = await API.startPaths(); // from Explorer's "Åbn i TidyTag"
     if (given.length) openPaths(given);
     else if (last) navigate(last);
+    UPDATE.atStart(updateHost);
   }
   start();
 })();

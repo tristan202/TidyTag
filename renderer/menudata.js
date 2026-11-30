@@ -394,6 +394,15 @@
    "phase": 5,
    "check": false
   },
+  "aUpdate": {
+   "id": "aUpdate",
+   "text": "Søg efter opdateringer...",
+   "hint": "Søg efter en nyere version af TidyTag",
+   "shortcut": "",
+   "icon": "",
+   "phase": 5,
+   "check": false
+  },
   "aUp": {
    "id": "aUp",
    "text": "Op",
@@ -1191,6 +1200,9 @@
      "ref": "aKeys"
     },
     {
+     "ref": "aUpdate"
+    },
+    {
      "ref": "aAbout"
     }
    ]
@@ -1655,6 +1667,13 @@
   "-"
  ],
  "rs": {
+  "rsOpdatering": "Opdatering",
+  "rsNyVersionInstaller": "TidyTag %s er klar (du har %s).\n\n%s\n\nInstallér nu? TidyTag lukker og starter igen bagefter.",
+  "rsNyVersionHent": "TidyTag %s er klar (du har %s).\n\n%s\n\nDenne udgave (portable zip) opdateres ved at hente den nye zip-fil. Åbn download-siden?",
+  "rsNyesteVersion": "Du har den nyeste version (%s).",
+  "rsOpdateringFejl": "Kunne ikke søge efter eller installere opdateringen:\n%s",
+  "rsHenterOpdatering": "Henter opdatering... %d%%",
+  "rsSoegOpdateringerVedStart": "Søg efter opdateringer, når TidyTag starter",
   "rsFjernTelefon": "Fjern telefon",
   "rsFjernTelefonSpm": "Fjern %s fra TidyTag? Den skal parres igen for at kunne bruges.",
   "rsAlleFilerIListenD": "Alle filer i listen (%d)",

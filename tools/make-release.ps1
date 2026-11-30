@@ -21,6 +21,18 @@ if (Get-Process TidyTag -ErrorAction SilentlyContinue | Where-Object Path -eq $b
   throw 'Close src-tauri\target\release\TidyTag.exe first (it is rebuilt).'
 }
 
+# updates: tauri build signs the installer with the key from tools\make-update-key.ps1
+$updKey = "$env:USERPROFILE\.tidytag\updater.key"
+if (-not (Test-Path $updKey)) { throw "No $updKey - run tools\make-update-key.ps1 once first." }
+if ([IO.File]::ReadAllText("$root\src-tauri\tauri.conf.json") -match '"pubkey": ""') {
+  throw 'src-tauri\tauri.conf.json has no updater pubkey (tools\make-update-key.ps1 puts it there).'
+}
+$env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content $updKey -Raw).Trim()
+if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) {
+  $s = Read-Host 'Password for the update key' -AsSecureString
+  $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+}
+
 Write-Host '== Release build and installer'
 & npm run dist
 if ($LASTEXITCODE -ne 0) { throw 'tauri build failed' }
@@ -34,6 +46,20 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $setup = "$out\TidyTag-$version-setup.exe"
 Copy-Item "$root\src-tauri\target\release\bundle\nsis\TidyTag_${version}_x64-setup.exe" $setup -Force
 
+Write-Host '== latest.json (upload it with the release: installed copies look for it on the latest one)'
+$sig = (Get-Content "$root\src-tauri\target\release\bundle\nsis\TidyTag_${version}_x64-setup.exe.sig" -Raw).Trim()
+# the notes the update question shows: release\notes-<version>.md, when it is written before this runs
+$notesFile = "$out\notes-$version.md"
+$notes = if (Test-Path $notesFile) { [IO.File]::ReadAllText($notesFile).Trim() } else { '' }
+$latest = [ordered]@{
+  version   = $version
+  notes     = $notes
+  pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+  platforms = @{ 'windows-x86_64' = @{ signature = $sig; url = "https://github.com/tristan202/TidyTag/releases/download/$version/TidyTag-$version-setup.exe" } }
+}
+$latestJson = "$out\latest.json"
+[IO.File]::WriteAllText($latestJson, ($latest | ConvertTo-Json -Depth 4))
+
 Write-Host '== Portable zip'
 $stage = "$out\TidyTag-$version-portable"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -46,7 +72,7 @@ if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$stage\*" -DestinationPath $zip
 Remove-Item -Recurse -Force $stage
 
-$files = @($setup, $zip)
+$files = @($setup, $zip, $latestJson)
 if (-not $NoApk) {
   Write-Host '== TidyTag Companion (Android)'
   # signing key: the user's own %USERPROFILE%\.tidytag\release.properties with keystore, storePassword,

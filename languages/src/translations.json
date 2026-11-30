@@ -6950,5 +6950,77 @@
   "it": "Rimuovere %s da TidyTag? Dovrà essere abbinato di nuovo per poterlo usare.",
   "sv": "Ta bort %s från TidyTag? Den måste parkopplas igen för att kunna användas.",
   "es": "¿Quitar %s de TidyTag? Habrá que emparejarlo de nuevo para usarlo."
+ },
+ "Søg efter opdateringer...": {
+  "en": "Check for updates...",
+  "de": "Nach Updates suchen...",
+  "fr": "Rechercher des mises à jour...",
+  "it": "Cerca aggiornamenti...",
+  "sv": "Sök efter uppdateringar...",
+  "es": "Buscar actualizaciones..."
+ },
+ "Søg efter en nyere version af TidyTag": {
+  "en": "Check for a newer version of TidyTag",
+  "de": "Nach einer neueren Version von TidyTag suchen",
+  "fr": "Rechercher une version plus récente de TidyTag",
+  "it": "Cerca una versione più recente di TidyTag",
+  "sv": "Sök efter en nyare version av TidyTag",
+  "es": "Buscar una versión más reciente de TidyTag"
+ },
+ "Opdatering": {
+  "en": "Update",
+  "de": "Update",
+  "fr": "Mise à jour",
+  "it": "Aggiornamento",
+  "sv": "Uppdatering",
+  "es": "Actualización"
+ },
+ "TidyTag %s er klar (du har %s).\n\n%s\n\nInstallér nu? TidyTag lukker og starter igen bagefter.": {
+  "en": "TidyTag %s is available (you have %s).\n\n%s\n\nInstall now? TidyTag closes and starts again afterwards.",
+  "de": "TidyTag %s ist verfügbar (Sie haben %s).\n\n%s\n\nJetzt installieren? TidyTag wird geschlossen und danach neu gestartet.",
+  "fr": "TidyTag %s est disponible (vous avez %s).\n\n%s\n\nInstaller maintenant ? TidyTag se ferme puis redémarre.",
+  "it": "TidyTag %s è disponibile (hai la %s).\n\n%s\n\nInstallare ora? TidyTag si chiude e poi si riavvia.",
+  "sv": "TidyTag %s finns (du har %s).\n\n%s\n\nInstallera nu? TidyTag stängs och startar igen efteråt.",
+  "es": "TidyTag %s está disponible (tienes la %s).\n\n%s\n\n¿Instalar ahora? TidyTag se cierra y vuelve a iniciarse."
+ },
+ "TidyTag %s er klar (du har %s).\n\n%s\n\nDenne udgave (portable zip) opdateres ved at hente den nye zip-fil. Åbn download-siden?": {
+  "en": "TidyTag %s is available (you have %s).\n\n%s\n\nThis copy (portable zip) is updated by downloading the new zip file. Open the download page?",
+  "de": "TidyTag %s ist verfügbar (Sie haben %s).\n\n%s\n\nDiese Ausgabe (portables ZIP) wird durch Herunterladen der neuen ZIP-Datei aktualisiert. Downloadseite öffnen?",
+  "fr": "TidyTag %s est disponible (vous avez %s).\n\n%s\n\nCette copie (zip portable) se met à jour en téléchargeant le nouveau fichier zip. Ouvrir la page de téléchargement ?",
+  "it": "TidyTag %s è disponibile (hai la %s).\n\n%s\n\nQuesta copia (zip portatile) si aggiorna scaricando il nuovo file zip. Aprire la pagina di download?",
+  "sv": "TidyTag %s finns (du har %s).\n\n%s\n\nDen här kopian (portabel zip) uppdateras genom att hämta den nya zip-filen. Öppna nedladdningssidan?",
+  "es": "TidyTag %s está disponible (tienes la %s).\n\n%s\n\nEsta copia (zip portátil) se actualiza descargando el nuevo archivo zip. ¿Abrir la página de descarga?"
+ },
+ "Du har den nyeste version (%s).": {
+  "en": "You have the latest version (%s).",
+  "de": "Sie haben die neueste Version (%s).",
+  "fr": "Vous avez la dernière version (%s).",
+  "it": "Hai la versione più recente (%s).",
+  "sv": "Du har den senaste versionen (%s).",
+  "es": "Tienes la versión más reciente (%s)."
+ },
+ "Kunne ikke søge efter eller installere opdateringen:\n%s": {
+  "en": "Could not check for or install the update:\n%s",
+  "de": "Die Aktualisierung konnte nicht gesucht oder installiert werden:\n%s",
+  "fr": "Impossible de rechercher ou d'installer la mise à jour :\n%s",
+  "it": "Impossibile cercare o installare l'aggiornamento:\n%s",
+  "sv": "Det gick inte att söka efter eller installera uppdateringen:\n%s",
+  "es": "No se pudo buscar ni instalar la actualización:\n%s"
+ },
+ "Henter opdatering... %d%%": {
+  "en": "Downloading update... %d%%",
+  "de": "Update wird heruntergeladen... %d%%",
+  "fr": "Téléchargement de la mise à jour... %d%%",
+  "it": "Download dell'aggiornamento... %d%%",
+  "sv": "Hämtar uppdatering... %d%%",
+  "es": "Descargando actualización... %d%%"
+ },
+ "Søg efter opdateringer, når TidyTag starter": {
+  "en": "Check for updates when TidyTag starts",
+  "de": "Beim Start von TidyTag nach Updates suchen",
+  "fr": "Rechercher des mises à jour au démarrage de TidyTag",
+  "it": "Cerca aggiornamenti all'avvio di TidyTag",
+  "sv": "Sök efter uppdateringar när TidyTag startar",
+  "es": "Buscar actualizaciones al iniciar TidyTag"
  }
 }

@@ -86,6 +86,9 @@
     mirrorEnter: (folder) => invoke('mirror_enter', { folder }),
     mirrorSync: (force) => invoke('mirror_sync', { force }),
     mirrorRenamed: (log, reverse) => invoke('mirror_renamed', { log, reverse }),
+    // src-tauri/src/update.rs
+    updateCheck: (auto) => invoke('update_check', { auto }),
+    updateInstall: () => invoke('update_install'),
     on: (event, fn) => listen(event, (e) => fn(e.payload)),
     window: () => window.__TAURI__.window.getCurrentWindow(),
   };

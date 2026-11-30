@@ -31,6 +31,7 @@
     ['fullPaths', 'Playlist', 'FullPaths', 'bool', false],
     ['plFolder', 'Playlist', 'Folder', 'str', ''],
     ['plName', 'Playlist', 'NameMask', 'str', '%f'],
+    ['checkUpdates', 'Main', 'CheckUpdates', 'bool', true],
   ];
   // empty masks fall back to these (1.2: "if PlInfoMask = '' then ...")
   const NONEMPTY = { infoMask: '%1 - %2', plName: '%f' };
@@ -119,7 +120,7 @@
             ${radios('albumArtist', L('rsAlbumkunstnerVedGem'), [[0, L('rsAlbumkunstnerIngen')], [1, L('rsAlbumkunstnerHvisTom')], [2, L('rsAlbumkunstnerAltid')]], o.albumArtist)}
           </div>
           ${chk('keepDate', 'rsBevarFilernesDatoVedGem', o.keepDate)}${chk('id3Unicode', 'rsID3Unicode', o.id3Unicode)}
-          ${chk('explorerMenu', 'rsStifinderMenu', o.explorerMenu, !menu.allowed)}${btn('genres', 'rsGenreliste')}`)}
+          ${chk('explorerMenu', 'rsStifinderMenu', o.explorerMenu, !menu.allowed)}${chk('checkUpdates', 'rsSoegOpdateringerVedStart', o.checkUpdates)}${btn('genres', 'rsGenreliste')}`)}
         ${page('cov', `${chk('autoResize', 'rsSkalerStoreCoverAutomatisk', o.autoResize)}${num('maxSide', 'rsStoersteSideSetting', o.maxSide)}
           ${num('quality', 'rsJpegKvalitetSetting', o.quality)}${chk('toJpeg', 'rsKonverterPngTilJpegSetting', o.toJpeg)}`)}
         ${page('list', `${chk('autoFit', 'rsTilpasKolonnerEfterMappeskift', o.autoFit)}${chk('subfolders', 'rsSoegIUndermapper', o.subfolders)}
