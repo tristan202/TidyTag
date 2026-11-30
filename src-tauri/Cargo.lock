@@ -4718,7 +4718,7 @@ dependencies = [
 
 [[package]]
 name = "tidytag"
-version = "2.0.3"
+version = "2.1.0"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -4736,7 +4736,7 @@ dependencies = [
 
 [[package]]
 name = "tidytag-core"
-version = "2.0.3"
+version = "2.1.0"
 dependencies = [
  "base64 0.22.1",
  "calamine",
