@@ -418,8 +418,9 @@
     }
     if (ev.button === 2 && state.sel.has(state.items[r])) return; // right click keeps the selection
     setFocus(r, { extend: ev.shiftKey, toggle: ev.ctrlKey });
+    // not 'dblclick': renderRows() replaces the row under the mouse, so Chromium never sends one
+    if (ev.button === 0 && ev.detail === 2 && !ev.shiftKey && !ev.ctrlKey) window.addEventListener('mouseup', editTag, { once: true });
   });
-  rowsEl.addEventListener('dblclick', (ev) => { if (ev.target.closest('.row') && !ev.target.closest('.chk')) editTag(); });
   rowsEl.addEventListener('contextmenu', (ev) => {
     ev.preventDefault();
     if (!ev.target.closest('.row')) return;
