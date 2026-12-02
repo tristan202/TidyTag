@@ -116,11 +116,29 @@
     closeAll();
     const btn = document.querySelectorAll('.menu-title')[i];
     if (!btn) return;
+    const r = btn.getBoundingClientRect();
+    popup(D.menus[i].items, r.left, r.bottom + 2, 0, keys); // closes level 0 first, so the bar is marked after
     barOpen = i;
     btn.classList.add('open');
-    const r = btn.getBoundingClientRect();
-    popup(D.menus[i].items, r.left, r.bottom + 2, 0, keys);
     if (keys) highlight(0, openStack[0].list.findIndex((e) => !e.sep && e.enabled !== false));
+    clearTimeout(leaveTimer);
+    leaveTimer = 0;
+    barHovered = !keys; // a menu opened with the keyboard closes on leaving only once the mouse has been in it
+  }
+
+  // A top menu closes when the mouse leaves the bar titles and the open menus; the short
+  // delay lets it cross the gap between a title and its menu.
+  let barHovered = false;
+  let leaveTimer = 0;
+  function onMouseMove(ev) {
+    if (barOpen < 0) return;
+    if (ev.target.closest?.('.popup, .menu-title')) {
+      barHovered = true;
+      clearTimeout(leaveTimer);
+      leaveTimer = 0;
+    } else if (barHovered && !leaveTimer) {
+      leaveTimer = setTimeout(() => { leaveTimer = 0; if (barOpen >= 0) closeAll(); }, 300);
+    }
   }
 
   function buildBar() {
@@ -226,6 +244,8 @@
       document.addEventListener('keyup', (ev) => { if (ev.key === 'Alt') document.body.classList.remove('alt-keys'); });
       document.addEventListener('mousedown', (ev) => { if (!ev.target.closest('.popup, .menu-title')) closeAll(); });
       window.addEventListener('blur', closeAll);
+      document.addEventListener('mousemove', onMouseMove);
+      document.documentElement.addEventListener('mouseleave', onMouseMove); // out of the window
     },
     relabel() { buildBar(); refreshButtons(); },
     refresh: refreshButtons,
