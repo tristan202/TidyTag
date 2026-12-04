@@ -14,6 +14,8 @@
         tools:ignore="ScopedStorage" />
     <!-- to move files to the trash without asking on the phone each time -->
     <uses-permission android:name="android.permission.MANAGE_MEDIA" />
+    <!-- updates from GitHub; Android asks the user the first time -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="@string/app_name"
@@ -31,6 +33,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".InstallResult"
+            android:exported="false" />
 
         <service
             android:name=".CompanionService"

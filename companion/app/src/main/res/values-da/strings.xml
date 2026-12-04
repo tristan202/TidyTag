@@ -22,4 +22,14 @@
     <string name="notification">TidyTag Companion kører</string>
     <string name="language">Sprog</string>
     <string name="phone_language">Telefonens sprog</string>
+    <string name="updates">Opdateringer</string>
+    <string name="auto_update">Søg automatisk efter opdateringer</string>
+    <string name="check_now">Søg efter opdateringer nu</string>
+    <string name="version">Version %1$s</string>
+    <string name="update_ready">TidyTag Companion %1$s er klar</string>
+    <string name="later">Senere</string>
+    <string name="update_now">Opdatér nu</string>
+    <string name="up_to_date">Du har den nyeste version</string>
+    <string name="downloading">Henter opdatering… %1$d%%</string>
+    <string name="update_failed">Kunne ikke opdatere: %1$s</string>
 </resources>

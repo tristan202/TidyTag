@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private lateinit var pcs: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
     private var pairingOpenedFor: Any? = null
+    private val updater by lazy { Updater(this) }
     private val refresh = object : Runnable {
         override fun run() { update(); handler.postDelayed(this, 1000) }
     }
@@ -147,6 +148,24 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)))
         }
 
+        // updates: automatic check on/off, check now, this version
+        val updCard = card(root)
+        heading(updCard, R.string.updates)
+        val autoRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        autoRow.addView(text(16f).apply { text = getString(R.string.auto_update) },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        autoRow.addView(Switch(this).apply {
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            thumbTintList = ColorStateList(states, intArrayOf(color(R.color.accent), color(R.color.card)))
+            trackTintList = ColorStateList(states, intArrayOf((color(R.color.accent) and 0xFFFFFF) or 0x66000000.toInt(), color(R.color.off)))
+            isChecked = updater.auto
+            setOnCheckedChangeListener { _, on -> updater.auto = on }
+        })
+        updCard.addView(autoRow)
+        updCard.addView(button(getString(R.string.check_now), false) { updater.check(true) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)).apply { topMargin = dp(8) })
+        updCard.addView(text(13f, R.color.muted).apply { text = getString(R.string.version, updater.current); setPadding(0, dp(8), 0, 0) })
+
         // Android 15 draws apps edge to edge: keep the content clear of the status and navigation bars
         val scroll = ScrollView(this).apply { addView(root) }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
@@ -184,6 +203,7 @@ class MainActivity : Activity() {
         pairingOpenedFor = null
         onOff.isChecked = CompanionService.server != null
         handler.post(refresh)
+        updater.maybeCheck()
     }
 
     override fun onPause() {

@@ -22,4 +22,14 @@
     <string name="notification">TidyTag Companion è attivo</string>
     <string name="language">Lingua</string>
     <string name="phone_language">Lingua del telefono</string>
+    <string name="updates">Aggiornamenti</string>
+    <string name="auto_update">Cerca aggiornamenti automaticamente</string>
+    <string name="check_now">Cerca aggiornamenti ora</string>
+    <string name="version">Versione %1$s</string>
+    <string name="update_ready">TidyTag Companion %1$s è pronto</string>
+    <string name="later">Più tardi</string>
+    <string name="update_now">Aggiorna ora</string>
+    <string name="up_to_date">Hai la versione più recente</string>
+    <string name="downloading">Download dell\'aggiornamento… %1$d%%</string>
+    <string name="update_failed">Impossibile aggiornare: %1$s</string>
 </resources>

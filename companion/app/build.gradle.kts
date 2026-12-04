@@ -14,8 +14,12 @@ android {
         applicationId = "dk.tidytag.companion"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = providers.gradleProperty("appVersion").orNull ?: "1.0"
+        val version = providers.gradleProperty("appVersion").orNull ?: "1.0"
+        versionName = version
+        // Android installs an update only if this does not go down: 2.1.0 -> 20100 (old builds were 1)
+        versionCode = version.split('.').map { it.toIntOrNull() ?: 0 }.let { v ->
+            v.getOrElse(0) { 0 } * 10000 + v.getOrElse(1) { 0 } * 100 + v.getOrElse(2) { 0 }
+        }
     }
     signingConfigs {
         if (keystore != null) create("release") {
