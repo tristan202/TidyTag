@@ -32,4 +32,7 @@
     <string name="up_to_date">Du har den nyeste version</string>
     <string name="downloading">Henter opdatering… %1$d%%</string>
     <string name="update_failed">Kunne ikke opdatere: %1$s</string>
+    <string name="settings">Indstillinger</string>
+    <string name="add_pc">Tilføj pc</string>
+    <string name="rename">Omdøb</string>
 </resources>

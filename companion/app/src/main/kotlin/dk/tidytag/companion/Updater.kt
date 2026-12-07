@@ -40,12 +40,16 @@ class Updater(private val activity: Activity) {
 
     /** At start and back in front: at most once an hour, quietly. */
     fun maybeCheck() {
-        waitingForPermission?.let { url ->
-            waitingForPermission = null // back from Android's setting: allowed or not, asked once
-            if (activity.packageManager.canRequestPackageInstalls()) install(url)
-            return
-        }
+        if (resumeAfterPermission()) return
         if (auto && System.currentTimeMillis() - lastCheck > HOUR) check(false)
+    }
+
+    /** Back from Android's "install unknown apps" setting: allowed or not, asked once. True if an update was waiting. */
+    fun resumeAfterPermission(): Boolean {
+        val url = waitingForPermission ?: return false
+        waitingForPermission = null
+        if (activity.packageManager.canRequestPackageInstalls()) install(url)
+        return true
     }
 
     fun check(manual: Boolean) {

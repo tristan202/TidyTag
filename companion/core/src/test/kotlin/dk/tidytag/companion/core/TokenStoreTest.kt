@@ -45,6 +45,16 @@ class TokenStoreTest {
     }
 
     @Test
+    fun renameKeepsTokenAndLastUsedAndSurvivesAReload() {
+        val s = TokenStore(file)
+        s.add("t", "TidyTag (LAPTOP)", 7)
+        s.rename("t", " Stue-pc\t ")
+        assertEquals(listOf(PairedPc("t", "Stue-pc", 7)), TokenStore(file).paired())
+        s.rename("nope", "x")
+        assertEquals(1, s.paired().size)
+    }
+
+    @Test
     fun touchOfAnUnknownTokenDoesNothing() {
         val s = TokenStore(file)
         s.touch("nope", 5)

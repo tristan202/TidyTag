@@ -32,4 +32,7 @@
     <string name="up_to_date">Du har den senaste versionen</string>
     <string name="downloading">Hämtar uppdatering… %1$d%%</string>
     <string name="update_failed">Kunde inte uppdatera: %1$s</string>
+    <string name="settings">Inställningar</string>
+    <string name="add_pc">Lägg till dator</string>
+    <string name="rename">Byt namn</string>
 </resources>

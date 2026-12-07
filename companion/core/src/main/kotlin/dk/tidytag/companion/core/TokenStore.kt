@@ -23,9 +23,18 @@ class TokenStore(private val file: File?) {
     @Synchronized fun isValid(token: String?): Boolean = token != null && tokens.containsKey(token)
 
     @Synchronized fun add(token: String, pcName: String = "", now: Long = System.currentTimeMillis()) {
-        tokens[token] = PairedPc(token, pcName.replace(Regex("[\t\r\n]"), " "), now)
+        tokens[token] = PairedPc(token, clean(pcName), now)
         save()
     }
+
+    /** The name the user gives a paired PC on the phone. */
+    @Synchronized fun rename(token: String, name: String) {
+        val pc = tokens[token] ?: return
+        tokens[token] = pc.copy(name = clean(name).trim())
+        save()
+    }
+
+    private fun clean(name: String) = name.replace(Regex("[\t\r\n]"), " ")
 
     /** A request with this token: kept in memory, saved only on the first use of a new (UTC) day. */
     @Synchronized fun touch(token: String, now: Long = System.currentTimeMillis()) {

@@ -32,4 +32,7 @@
     <string name="up_to_date">Hai la versione più recente</string>
     <string name="downloading">Download dell\'aggiornamento… %1$d%%</string>
     <string name="update_failed">Impossibile aggiornare: %1$s</string>
+    <string name="settings">Impostazioni</string>
+    <string name="add_pc">Aggiungi PC</string>
+    <string name="rename">Rinomina</string>
 </resources>

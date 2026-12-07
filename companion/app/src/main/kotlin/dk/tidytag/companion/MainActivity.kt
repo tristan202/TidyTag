@@ -1,13 +1,8 @@
 package dk.tidytag.companion
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
-import android.app.LocaleManager
-import android.os.Build
-import android.os.LocaleList
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
@@ -18,18 +13,20 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
 import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import dk.tidytag.companion.core.TokenStore
 import java.net.Inet4Address
 
-/** One screen of cards: status with on/off, access steps, pairing code, paired PCs. */
-class MainActivity : Activity() {
+/** The main screen: on/off and the paired PCs. Access steps only while access is missing. */
+class MainActivity : Screen() {
     private lateinit var onOff: Switch
     private lateinit var dot: View
     private lateinit var title: TextView
@@ -39,53 +36,30 @@ class MainActivity : Activity() {
     private lateinit var stepFiles: TextView
     private lateinit var stepTrash: TextView
     private lateinit var grant: Button
-    private lateinit var codeCard: LinearLayout
-    private lateinit var code: TextView
     private lateinit var pcs: LinearLayout
+    private lateinit var addPc: Button
     private val handler = Handler(Looper.getMainLooper())
-    private var pairingOpenedFor: Any? = null
     private val updater by lazy { Updater(this) }
+    private var shownPcs: List<Any>? = null // what the PC list shows: it is rebuilt only when this changes
+    private var pairing: PairingDialog? = null
     private val refresh = object : Runnable {
         override fun run() { update(); handler.postDelayed(this, 1000) }
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun color(id: Int) = getColor(id)
-
-    private fun text(size: Float, colorId: Int = R.color.text, bold: Boolean = false) = TextView(this).apply {
-        textSize = size
-        setTextColor(color(colorId))
-        if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-
-    private fun card(parent: LinearLayout) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(20), dp(18), dp(20), dp(18))
-        background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(color(R.color.card)) }
-        parent.addView(this, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-    }
-
-    private fun heading(parent: LinearLayout, id: Int) =
-        parent.addView(text(14f, R.color.muted, true).apply { text = getString(id); setPadding(0, 0, 0, dp(8)) })
-
-    private fun button(label: String, filled: Boolean, onClick: () -> Unit) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        stateListAnimator = null
-        setTextColor(color(if (filled) R.color.on_accent else R.color.accent))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(24).toFloat()
-            if (filled) setColor(color(R.color.accent)) else setColor(color(R.color.accent_soft))
-        }
-        setPadding(dp(20), 0, dp(20), 0)
-        setOnClickListener { onClick() }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(24)) }
-        root.addView(text(26f, bold = true).apply { text = getString(R.string.app_name); setPadding(dp(4), dp(16), 0, dp(4)) })
+        val root = page()
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(text(26f, bold = true).apply { text = getString(R.string.app_name); setPadding(dp(4), dp(16), 0, dp(4)) },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(ImageButton(this).apply {
+            setImageResource(R.drawable.ic_settings)
+            imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.muted))
+            background = null
+            contentDescription = getString(R.string.settings)
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { topMargin = dp(12) })
+        root.addView(top)
 
         // status: coloured dot, Klar/Slukket, switch
         val statusCard = card(root)
@@ -94,10 +68,7 @@ class MainActivity : Activity() {
         row.addView(dot, LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(12) })
         title = text(22f, bold = true)
         row.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        onOff = Switch(this).apply {
-            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-            thumbTintList = ColorStateList(states, intArrayOf(color(R.color.accent), color(R.color.card)))
-            trackTintList = ColorStateList(states, intArrayOf((color(R.color.accent) and 0xFFFFFF) or 0x66000000.toInt(), color(R.color.off)))
+        onOff = switch().apply {
             setOnCheckedChangeListener { _, on ->
                 val i = Intent(this@MainActivity, CompanionService::class.java)
                 if (on) startForegroundService(i) else stopService(i)
@@ -120,97 +91,84 @@ class MainActivity : Activity() {
         grant = button("", true) { askAccess() }
         accessCard.addView(grant, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)))
 
-        // pairing code, only while pairing is open
-        codeCard = card(root)
-        heading(codeCard, R.string.code_title)
-        code = text(44f, R.color.accent, true).apply {
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            letterSpacing = 0.1f
-            gravity = Gravity.CENTER
-        }
-        codeCard.addView(code)
-        codeCard.addView(text(14f, R.color.muted).apply { text = getString(R.string.code_hint); setPadding(0, dp(8), 0, 0) })
-
-        // paired PCs
+        // paired PCs, and pairing a new one
         val pcCard = card(root)
         heading(pcCard, R.string.paired_pcs)
         pcs = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pcCard.addView(pcs)
+        addPc = button(getString(R.string.add_pc), true) { CompanionService.server?.let { pairing = PairingDialog(it.tokens) } }
+        pcCard.addView(addPc, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)).apply { topMargin = dp(12) })
 
-        // language: Android 13+ keeps a per-app language; older phones follow the phone's language
-        if (Build.VERSION.SDK_INT >= 33) {
-            val langCard = card(root)
-            heading(langCard, R.string.language)
-            val current = getSystemService(LocaleManager::class.java).applicationLocales
-            val tag = if (current.isEmpty) "" else current[0].language
-            val choice = LANGUAGES.indexOfFirst { it.first == tag }.coerceAtLeast(0)
-            langCard.addView(button(languageName(choice), false) { pickLanguage(choice) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)))
-        }
-
-        // updates: automatic check on/off, check now, this version
-        val updCard = card(root)
-        heading(updCard, R.string.updates)
-        val autoRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        autoRow.addView(text(16f).apply { text = getString(R.string.auto_update) },
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        autoRow.addView(Switch(this).apply {
-            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-            thumbTintList = ColorStateList(states, intArrayOf(color(R.color.accent), color(R.color.card)))
-            trackTintList = ColorStateList(states, intArrayOf((color(R.color.accent) and 0xFFFFFF) or 0x66000000.toInt(), color(R.color.off)))
-            isChecked = updater.auto
-            setOnCheckedChangeListener { _, on -> updater.auto = on }
-        })
-        updCard.addView(autoRow)
-        updCard.addView(button(getString(R.string.check_now), false) { updater.check(true) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)).apply { topMargin = dp(8) })
-        updCard.addView(text(13f, R.color.muted).apply { text = getString(R.string.version, updater.current); setPadding(0, dp(8), 0, 0) })
-
-        // Android 15 draws apps edge to edge: keep the content clear of the status and navigation bars
-        val scroll = ScrollView(this).apply { addView(root) }
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-        setContentView(scroll)
+        show(root)
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-    }
-
-    private companion object {
-        // "" = the phone's language; the others are shown in their own language
-        val LANGUAGES = listOf("" to "", "en" to "English", "da" to "Dansk", "de" to "Deutsch",
-            "es" to "Español", "fr" to "Français", "it" to "Italiano", "sv" to "Svenska")
-    }
-
-    private fun languageName(i: Int) = if (i == 0) getString(R.string.phone_language) else LANGUAGES[i].second
-
-    private fun pickLanguage(current: Int) {
-        val names = Array(LANGUAGES.size) { languageName(it) }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.language)
-            .setSingleChoiceItems(names, current) { dialog, i ->
-                dialog.dismiss()
-                // Android recreates the screen in the new language
-                getSystemService(LocaleManager::class.java).applicationLocales =
-                    if (i == 0) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(LANGUAGES[i].first)
-            }
-            .show()
     }
 
     override fun onResume() {
         super.onResume()
-        pairingOpenedFor = null
         onOff.isChecked = CompanionService.server != null
+        shownPcs = null
         handler.post(refresh)
         updater.maybeCheck()
     }
 
     override fun onPause() {
         handler.removeCallbacks(refresh)
-        // pairing only while this screen is open: nobody on the network can try codes meanwhile
-        CompanionService.server?.tokens?.closePairing()
+        // pairing only while its dialog is open on this screen: nobody on the network can try codes meanwhile
+        pairing?.dialog?.dismiss()
         super.onPause()
+    }
+
+    /**
+     * The pairing code, shown while pairing is open: it opens with the dialog and closes with it,
+     * after five wrong codes, or when the PC has paired.
+     */
+    private inner class PairingDialog(val tokens: TokenStore) {
+        val before = tokens.paired().size
+        val code = text(44f, R.color.accent, true).apply {
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            letterSpacing = 0.1f
+            gravity = Gravity.CENTER
+        }
+        val dialog: AlertDialog
+
+        init {
+            val box = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), 0) }
+            box.addView(code)
+            box.addView(text(14f, R.color.muted).apply { text = getString(R.string.code_hint); setPadding(0, dp(8), 0, 0) })
+            tokens.openPairing(10 * 60 * 1000L)
+            dialog = AlertDialog.Builder(this@MainActivity)
+                .setTitle(R.string.code_title)
+                .setView(box)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setOnDismissListener { tokens.closePairing(); pairing = null }
+                .show()
+            refresh()
+        }
+
+        fun refresh() {
+            val c = tokens.pairingCode
+            code.text = if (c.length == 6) c.substring(0, 3) + " " + c.substring(3) else c
+            if (!tokens.pairingOpen() || tokens.paired().size > before) dialog.dismiss()
+        }
+    }
+
+    // the running server's list, else the file: looked up on each use, as the server can start or stop meanwhile
+    private fun tokens(): TokenStore = CompanionService.server?.tokens ?: CompanionService.tokens(this)
+
+    private fun rename(token: String, name: String) {
+        val field = EditText(this).apply {
+            setText(name)
+            setSelectAllOnFocus(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        val box = LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(field, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.rename)
+            .setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ -> tokens().rename(token, field.text.toString()); update() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        field.requestFocus()
     }
 
     private fun hasFiles() = Environment.isExternalStorageManager()
@@ -256,34 +214,34 @@ class MainActivity : Activity() {
         address.text = if (s != null) getString(R.string.address, "${ipAddress() ?: "?"}:${CompanionService.PORT}") else ""
         address.visibility = if (s != null) View.VISIBLE else View.GONE
 
-        // pairing opens once per visit of this screen (closed in onPause; five wrong codes close it too)
-        if (s != null && s !== pairingOpenedFor) {
-            s.tokens.openPairing(10 * 60 * 1000L)
-            pairingOpenedFor = s
-        }
-        val c = s?.takeIf { it.tokens.pairingOpen() }?.tokens?.pairingCode
-        codeCard.visibility = if (c != null) View.VISIBLE else View.GONE
-        if (c != null) code.text = if (c.length == 6) c.substring(0, 3) + " " + c.substring(3) else c
+        // a new PC can be paired while the phone is on and has access
+        addPc.visibility = if (on) View.VISIBLE else View.GONE
+        pairing?.let { if (it.tokens !== s?.tokens) it.dialog.dismiss() else it.refresh() }
 
-        val tokens = s?.tokens ?: CompanionService.tokens(this)
-        pcs.removeAllViews()
-        val paired = tokens.paired()
-        if (paired.isEmpty()) pcs.addView(text(16f, R.color.muted).apply { text = getString(R.string.no_pcs) })
-        for (pc in paired) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4))
+        val paired = tokens().paired()
+        // rebuilt only on a change, so a tap on a button is not lost to the refresh each second
+        if (paired != shownPcs) {
+            shownPcs = paired
+            pcs.removeAllViews()
+            if (paired.isEmpty()) pcs.addView(text(16f, R.color.muted).apply { text = getString(R.string.no_pcs) })
+            for (pc in paired) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4))
+                }
+                val label = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                label.addView(text(16f).apply { text = pc.name.ifEmpty { "PC" } })
+                label.addView(text(13f, R.color.muted).apply {
+                    text = if (pc.lastUsed > 0)
+                        getString(R.string.last_used, android.text.format.DateFormat.getDateFormat(this@MainActivity).format(java.util.Date(pc.lastUsed)))
+                    else getString(R.string.not_used)
+                })
+                row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(button(getString(R.string.rename), false) { rename(pc.token, pc.name) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(8) })
+                row.addView(button(getString(R.string.remove), false) { tokens().remove(pc.token); update() },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)))
+                pcs.addView(row)
             }
-            val label = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            label.addView(text(16f).apply { text = pc.name.ifEmpty { "PC" } })
-            label.addView(text(13f, R.color.muted).apply {
-                text = if (pc.lastUsed > 0)
-                    getString(R.string.last_used, android.text.format.DateFormat.getDateFormat(this@MainActivity).format(java.util.Date(pc.lastUsed)))
-                else getString(R.string.not_used)
-            })
-            row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(button(getString(R.string.remove), false) { tokens.remove(pc.token); update() },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)))
-            pcs.addView(row)
         }
     }
 }
