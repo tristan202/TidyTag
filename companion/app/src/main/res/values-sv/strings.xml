@@ -35,4 +35,9 @@
     <string name="settings">Inställningar</string>
     <string name="add_pc">Lägg till dator</string>
     <string name="rename">Byt namn</string>
+    <string name="switch_off">Stäng av</string>
+    <string name="last_used_by">Senast använd av %1$s</string>
+    <string name="remove_question">Ta bort %1$s? Den måste parkopplas igen innan den kan använda telefonen.</string>
+    <string name="battery">Batteri</string>
+    <string name="auto_off">Stäng av efter 30 minuter utan användning</string>
 </resources>

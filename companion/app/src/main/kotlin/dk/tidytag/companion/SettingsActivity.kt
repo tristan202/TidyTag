@@ -28,6 +28,19 @@ class SettingsActivity : Screen() {
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)))
         }
 
+        // battery: the server switches itself off after a while without use
+        val powerCard = card(root)
+        heading(powerCard, R.string.battery)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        val offRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        offRow.addView(text(16f).apply { text = getString(R.string.auto_off) },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        offRow.addView(switch().apply {
+            isChecked = prefs.getBoolean("autoOff", true)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("autoOff", on).apply() }
+        })
+        powerCard.addView(offRow)
+
         // updates: automatic check on/off, check now, this version
         val updCard = card(root)
         heading(updCard, R.string.updates)

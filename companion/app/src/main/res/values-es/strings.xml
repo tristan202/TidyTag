@@ -35,4 +35,9 @@
     <string name="settings">Ajustes</string>
     <string name="add_pc">Añadir PC</string>
     <string name="rename">Cambiar nombre</string>
+    <string name="switch_off">Apagar</string>
+    <string name="last_used_by">Usado por última vez por %1$s</string>
+    <string name="remove_question">¿Quitar %1$s? Tendrá que emparejarse de nuevo para usar el teléfono.</string>
+    <string name="battery">Batería</string>
+    <string name="auto_off">Apagar tras 30 minutos sin uso</string>
 </resources>

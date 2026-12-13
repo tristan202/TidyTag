@@ -5,7 +5,6 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -23,7 +22,6 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import dk.tidytag.companion.core.TokenStore
-import java.net.Inet4Address
 
 /** The main screen: on/off and the paired PCs. Access steps only while access is missing. */
 class MainActivity : Screen() {
@@ -31,7 +29,6 @@ class MainActivity : Screen() {
     private lateinit var dot: View
     private lateinit var title: TextView
     private lateinit var status: TextView
-    private lateinit var address: TextView
     private lateinit var accessCard: LinearLayout
     private lateinit var stepFiles: TextView
     private lateinit var stepTrash: TextView
@@ -39,6 +36,8 @@ class MainActivity : Screen() {
     private lateinit var pcs: LinearLayout
     private lateinit var addPc: Button
     private val handler = Handler(Looper.getMainLooper())
+    private var toggledAt = 0L // when the switch was last used: the service needs a moment to start or stop
+    private var syncing = false // the switch is set to the server's state, not by the user
     private val updater by lazy { Updater(this) }
     private var shownPcs: List<Any>? = null // what the PC list shows: it is rebuilt only when this changes
     private var pairing: PairingDialog? = null
@@ -70,6 +69,8 @@ class MainActivity : Screen() {
         row.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         onOff = switch().apply {
             setOnCheckedChangeListener { _, on ->
+                if (syncing) return@setOnCheckedChangeListener
+                toggledAt = System.currentTimeMillis()
                 val i = Intent(this@MainActivity, CompanionService::class.java)
                 if (on) startForegroundService(i) else stopService(i)
                 // this@MainActivity: inside apply, a bare "handler" is the Switch's View.getHandler() (null)
@@ -80,8 +81,6 @@ class MainActivity : Screen() {
         statusCard.addView(row)
         status = text(15f, R.color.muted).apply { setPadding(0, dp(8), 0, 0) }
         statusCard.addView(status)
-        address = text(13f, R.color.muted).apply { setPadding(0, dp(4), 0, 0) }
-        statusCard.addView(address)
 
         // access: two steps, one button for the next missing one
         accessCard = card(root)
@@ -105,7 +104,9 @@ class MainActivity : Screen() {
 
     override fun onResume() {
         super.onResume()
+        syncing = true
         onOff.isChecked = CompanionService.server != null
+        syncing = false
         shownPcs = null
         handler.post(refresh)
         updater.maybeCheck()
@@ -171,6 +172,15 @@ class MainActivity : Screen() {
         field.requestFocus()
     }
 
+    // removing a PC means pairing it again, so a stray tap must not do it
+    private fun confirmRemove(token: String, name: String) {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.remove_question, name.ifEmpty { "PC" }))
+            .setPositiveButton(R.string.remove) { _, _ -> tokens().remove(token); update() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun hasFiles() = Environment.isExternalStorageManager()
     private fun hasTrash() = MediaStore.canManageMedia(this)
 
@@ -180,12 +190,6 @@ class MainActivity : Screen() {
         else
             Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, Uri.parse("package:$packageName"))
         startActivity(intent)
-    }
-
-    private fun ipAddress(): String? {
-        val cm = getSystemService(ConnectivityManager::class.java)
-        val lp = cm.getLinkProperties(cm.activeNetwork) ?: return null
-        return lp.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address }?.hostAddress
     }
 
     private fun update() {
@@ -211,8 +215,12 @@ class MainActivity : Screen() {
             s == null -> R.string.status_off
             else -> R.string.status_on
         })
-        address.text = if (s != null) getString(R.string.address, "${ipAddress() ?: "?"}:${CompanionService.PORT}") else ""
-        address.visibility = if (s != null) View.VISIBLE else View.GONE
+        // switched off elsewhere (the notification, or after long idle): the switch follows
+        if (onOff.isChecked != (s != null) && System.currentTimeMillis() - toggledAt > 3000) {
+            syncing = true
+            onOff.isChecked = s != null
+            syncing = false
+        }
 
         // a new PC can be paired while the phone is on and has access
         addPc.visibility = if (on) View.VISIBLE else View.GONE
@@ -238,7 +246,7 @@ class MainActivity : Screen() {
                 row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 row.addView(button(getString(R.string.rename), false) { rename(pc.token, pc.name) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(8) })
-                row.addView(button(getString(R.string.remove), false) { tokens().remove(pc.token); update() },
+                row.addView(button(getString(R.string.remove), false) { confirmRemove(pc.token, pc.name) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)))
                 pcs.addView(row)
             }

@@ -35,4 +35,9 @@
     <string name="settings">Indstillinger</string>
     <string name="add_pc">Tilføj pc</string>
     <string name="rename">Omdøb</string>
+    <string name="switch_off">Sluk</string>
+    <string name="last_used_by">Sidst brugt af %1$s</string>
+    <string name="remove_question">Fjern %1$s? Den skal parres igen, før den kan bruge telefonen.</string>
+    <string name="battery">Batteri</string>
+    <string name="auto_off">Sluk efter 30 minutter uden brug</string>
 </resources>

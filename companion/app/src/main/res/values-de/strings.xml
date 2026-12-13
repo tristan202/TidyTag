@@ -35,4 +35,9 @@
     <string name="settings">Einstellungen</string>
     <string name="add_pc">PC hinzufügen</string>
     <string name="rename">Umbenennen</string>
+    <string name="switch_off">Ausschalten</string>
+    <string name="last_used_by">Zuletzt verwendet von %1$s</string>
+    <string name="remove_question">%1$s entfernen? Er muss erneut gekoppelt werden, bevor er das Telefon nutzen kann.</string>
+    <string name="battery">Akku</string>
+    <string name="auto_off">Nach 30 Minuten ohne Nutzung ausschalten</string>
 </resources>

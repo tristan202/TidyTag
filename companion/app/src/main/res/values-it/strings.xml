@@ -35,4 +35,9 @@
     <string name="settings">Impostazioni</string>
     <string name="add_pc">Aggiungi PC</string>
     <string name="rename">Rinomina</string>
+    <string name="switch_off">Spegni</string>
+    <string name="last_used_by">Usato l\'ultima volta da %1$s</string>
+    <string name="remove_question">Rimuovere %1$s? Dovrà essere associato di nuovo per usare il telefono.</string>
+    <string name="battery">Batteria</string>
+    <string name="auto_off">Spegni dopo 30 minuti di inattività</string>
 </resources>

@@ -35,4 +35,9 @@
     <string name="settings">Paramètres</string>
     <string name="add_pc">Ajouter un PC</string>
     <string name="rename">Renommer</string>
+    <string name="switch_off">Éteindre</string>
+    <string name="last_used_by">Utilisé en dernier par %1$s</string>
+    <string name="remove_question">Supprimer %1$s ? Il devra être appairé à nouveau pour utiliser le téléphone.</string>
+    <string name="battery">Batterie</string>
+    <string name="auto_off">Éteindre après 30 minutes sans utilisation</string>
 </resources>

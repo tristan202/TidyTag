@@ -17,9 +17,19 @@ class CompanionServer(
     var deviceId: String = "test"
     /** Called after a successful pairing (the app shows the new PC). */
     var onPaired: ((String) -> Unit)? = null
+    /** When a request last came or ended (epoch millis): the app switches off after long idle. */
+    @Volatile var lastUse: Long = System.currentTimeMillis()
+        private set
 
     override fun serve(session: IHTTPSession): Response = try {
+        lastUse = System.currentTimeMillis()
         handle(session)
+    } finally {
+        lastUse = System.currentTimeMillis()
+    }
+
+    private fun handle(session: IHTTPSession): Response = try {
+        route(session)
     } catch (e: TooLargeException) {
         error(Response.Status.lookup(413) ?: Response.Status.BAD_REQUEST, e.message)
     } catch (e: BadPathException) {
@@ -56,7 +66,7 @@ class CompanionServer(
         return b
     }
 
-    private fun handle(s: IHTTPSession): Response {
+    private fun route(s: IHTTPSession): Response {
         val p = s.parameters.mapValues { it.value.firstOrNull() ?: "" }
         fun arg(name: String) = p[name] ?: throw IllegalArgumentException("missing $name")
         fun long(name: String) = arg(name).toLongOrNull() ?: throw IllegalArgumentException("bad $name")
