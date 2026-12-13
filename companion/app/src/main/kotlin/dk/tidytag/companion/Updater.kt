@@ -17,7 +17,7 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 /**
- * Updates from TidyTag's GitHub releases: the newest TidyTag-Companion-<version>.apk above this
+ * Updates from TidyTag's GitHub releases: the newest PocketServer-<version>.apk above this
  * version is offered, downloaded straight into Android's installer and confirmed there. Android
  * installs it only if it is signed with the same key as the installed app.
  */
@@ -74,7 +74,7 @@ class Updater(private val activity: Activity) {
     private fun find(): Pair<String, String>? {
         val c = URL(RELEASES).openConnection() as HttpURLConnection
         c.setRequestProperty("Accept", "application/vnd.github+json")
-        c.setRequestProperty("User-Agent", "TidyTag-Companion")
+        c.setRequestProperty("User-Agent", "PocketServer")
         c.connectTimeout = 15_000
         c.readTimeout = 15_000
         try {
@@ -128,7 +128,7 @@ class Updater(private val activity: Activity) {
                 // only TidyTag's own release files; GitHub redirects them to its download host (https)
                 require(url.startsWith(Update.DOWNLOADS)) { url }
                 val c = URL(url).openConnection() as HttpURLConnection
-                c.setRequestProperty("User-Agent", "TidyTag-Companion")
+                c.setRequestProperty("User-Agent", "PocketServer")
                 c.connectTimeout = 15_000
                 c.readTimeout = 30_000
                 try {

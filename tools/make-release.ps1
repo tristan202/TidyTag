@@ -1,5 +1,6 @@
 # Builds a TidyTag release in release\: the NSIS installer (tauri build), a portable zip and the
-# TidyTag Companion APK. The version comes from package.json; src-tauri\Cargo.toml must match.
+# Pocket Server APK (the phone app, formerly TidyTag Companion).
+# The version comes from package.json; src-tauri\Cargo.toml must match.
 #   powershell -ExecutionPolicy Bypass -File tools\make-release.ps1 [-NoApk]
 param(
   [switch]$NoApk  # skip the Android app (test builds)
@@ -74,7 +75,7 @@ Remove-Item -Recurse -Force $stage
 
 $files = @($setup, $zip, $latestJson)
 if (-not $NoApk) {
-  Write-Host '== TidyTag Companion (Android)'
+  Write-Host '== Pocket Server (Android)'
   # signing key: the user's own %USERPROFILE%\.tidytag\release.properties with keystore, storePassword,
   # keyAlias, keyPassword (never in the repository); without it a debug-signed APK is made
   $props = "$env:USERPROFILE\.tidytag\release.properties"
@@ -83,7 +84,7 @@ if (-not $NoApk) {
   # the companion builds with JDK 17 (Gradle toolchain); another JAVA_HOME, e.g. JDK 21, fails
   if (-not (Test-Path "$java\bin\java.exe")) { throw "JDK 17 not found in $java" }
   $env:JAVA_HOME = $java
-  $apk = "$out\TidyTag-Companion-$version.apk"
+  $apk = "$out\PocketServer-$version.apk"
   if (Test-Path $props) {
     $p = @{}
     Get-Content $props | Where-Object { $_ -match '^\s*([^#=]+?)\s*=\s*(.*)$' } | ForEach-Object { $p[$Matches[1]] = $Matches[2] }
@@ -92,11 +93,16 @@ if (-not $NoApk) {
       "-PtidytagKeyAlias=$($p.keyAlias)" "-PtidytagKeyPassword=$($p.keyPassword)"
     if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
     Copy-Item "$root\companion\app\build\outputs\apk\release\app-release.apk" $apk -Force
+    # shortcut: apps 2.1.4 and older only look for the old name, so the same APK goes up under it too;
+    # drop this once those have updated (a few releases after the rename)
+    $old = "$out\TidyTag-Companion-$version.apk"
+    Copy-Item $apk $old -Force
+    $files += $old
   } else {
     Write-Warning "No $props - the APK is signed with this PC's debug key (fine for testing, not for publishing)"
     & "$root\companion\gradlew.bat" -p "$root\companion" :app:assembleDebug -q --no-watch-fs "-PappVersion=$version"
     if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
-    $apk = "$out\TidyTag-Companion-$version-debug.apk"
+    $apk = "$out\PocketServer-$version-debug.apk"
     Copy-Item "$root\companion\app\build\outputs\apk\debug\app-debug.apk" $apk -Force
   }
   $files += $apk

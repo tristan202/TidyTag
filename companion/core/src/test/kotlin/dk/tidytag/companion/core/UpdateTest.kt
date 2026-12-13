@@ -21,6 +21,12 @@ class UpdateTest {
     }
 
     @Test
+    fun theNewNameAndTheOldNameAreBothUpdates() {
+        val assets = listOf("PocketServer-2.2.0.apk" to "${Update.DOWNLOADS}2.2.0/PocketServer-2.2.0.apk", apk("2.1.4"))
+        assertEquals("2.2.0" to "${Update.DOWNLOADS}2.2.0/PocketServer-2.2.0.apk", Update.pick(assets, "2.1.4"))
+    }
+
+    @Test
     fun noUpdateWhenCurrentIsNewestOrOnlyDebugOrForeignApks() {
         assertNull(Update.pick(listOf(apk("2.0.2")), "2.0.2"))
         assertNull(Update.pick(listOf("TidyTag-Companion-9.0.0-debug.apk" to "${Update.DOWNLOADS}9/x.apk"), "2.0.2"))

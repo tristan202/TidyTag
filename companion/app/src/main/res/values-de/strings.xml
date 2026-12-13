@@ -2,8 +2,8 @@
 <resources>
     <string name="title_on">Bereit</string>
     <string name="title_off">Aus</string>
-    <string name="status_off">Einschalten, um das Telefon mit TidyTag auf dem PC zu nutzen.</string>
-    <string name="status_on">TidyTag auf dem PC kann das Telefon im WLAN finden.</string>
+    <string name="status_off">Einschalten, um das Telefon mit Programmen auf dem PC zu nutzen.</string>
+    <string name="status_on">Programme auf dem PC können das Telefon im WLAN finden.</string>
     <string name="status_no_access">Die App braucht Zugriff. Siehe unten.</string>
     <string name="address">Adresse: %1$s</string>
     <string name="access_title">Der App Zugriff geben</string>
@@ -12,21 +12,21 @@
     <string name="grant_files">Zugriff auf Dateien erlauben</string>
     <string name="grant_trash">Zugriff auf den Papierkorb erlauben</string>
     <string name="code_title">Kopplungscode</string>
-    <string name="code_hint">Wähle in TidyTag auf dem PC Datei > Telefon hinzufügen... und gib den Code ein. Lass den Bildschirm dabei an.</string>
+    <string name="code_hint">Füge das Telefon im Programm auf dem PC hinzu (in TidyTag: Datei > Telefon hinzufügen...) und gib den Code ein. Lass diesen Bildschirm so lange offen.</string>
     <string name="paired_pcs">Gekoppelte PCs</string>
     <string name="no_pcs">Noch keine</string>
     <string name="remove">Entfernen</string>
     <string name="last_used">Zuletzt verwendet: %1$s</string>
     <string name="not_used">Seit dem Update nicht verwendet</string>
-    <string name="channel">TidyTag-Server</string>
-    <string name="notification">TidyTag Companion läuft</string>
+    <string name="channel">Pocket Server</string>
+    <string name="notification">Pocket Server läuft</string>
     <string name="language">Sprache</string>
     <string name="phone_language">Sprache des Telefons</string>
     <string name="updates">Updates</string>
     <string name="auto_update">Automatisch nach Updates suchen</string>
     <string name="check_now">Jetzt nach Updates suchen</string>
     <string name="version">Version %1$s</string>
-    <string name="update_ready">TidyTag Companion %1$s ist bereit</string>
+    <string name="update_ready">Pocket Server %1$s ist bereit</string>
     <string name="later">Später</string>
     <string name="update_now">Jetzt aktualisieren</string>
     <string name="up_to_date">Sie haben die neueste Version</string>

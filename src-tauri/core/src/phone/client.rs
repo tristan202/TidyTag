@@ -1,4 +1,4 @@
-//! Talks to TidyTag Companion on an Android phone: HTTP over the local network with a pairing
+//! Talks to Pocket Server on an Android phone: HTTP over the local network with a pairing
 //! token, UDP broadcast to find phones, and the paired phones in the settings ([Phones]).
 // from: phoneclient.pas
 
@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicI64, AtomicU16, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-const SVARER_IKKE: &str = "Telefonen svarer ikke (%s). Er TidyTag Companion tændt, og er telefonen på samme Wi-Fi?";
+const SVARER_IKKE: &str = "Telefonen svarer ikke (%s). Er Pocket Server tændt, og er telefonen på samme Wi-Fi?";
 const TELEFON_FEJL: &str = "Telefonen svarede: %s";
 const IKKE_PARRET: &str = "Telefonen kender ikke denne pc længere. Par den igen under \"Tilføj telefon\".";
 const SECTION: &str = "Phones";

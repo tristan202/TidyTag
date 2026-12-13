@@ -1,9 +1,9 @@
 package dk.tidytag.companion.core
 
-/** Which Companion APK on TidyTag's GitHub releases is an update (the app fetches the list). */
+/** Which Pocket Server APK on TidyTag's GitHub releases is an update (the app fetches the list). */
 object Update {
     const val DOWNLOADS = "https://github.com/tristan202/TidyTag/releases/download/"
-    private val APK = Regex("""TidyTag-Companion-(\d+(?:\.\d+)*)\.apk""")
+    private val APK = Regex("""(?:PocketServer|TidyTag-Companion)-(\d+(?:\.\d+)*)\.apk""")
 
     /** 1 if version a is higher than b, -1 if lower, 0 if equal ("2.1" == "2.1.0"). */
     fun compare(a: String, b: String): Int {
@@ -17,7 +17,7 @@ object Update {
     }
 
     /**
-     * The highest Companion APK above `current`, as (version, url), from (asset name, download url)
+     * The highest Pocket Server APK above `current`, as (version, url), from (asset name, download url)
      * pairs of published releases (no drafts or prereleases). Debug builds and URLs outside
      * TidyTag's own releases never count.
      */

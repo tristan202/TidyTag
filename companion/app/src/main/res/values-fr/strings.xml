@@ -2,8 +2,8 @@
 <resources>
     <string name="title_on">Prêt</string>
     <string name="title_off">Éteint</string>
-    <string name="status_off">Active-le pour utiliser le téléphone depuis TidyTag sur ton PC.</string>
-    <string name="status_on">TidyTag sur le PC peut trouver le téléphone sur le Wi-Fi.</string>
+    <string name="status_off">Active-le pour utiliser le téléphone depuis des programmes sur ton PC.</string>
+    <string name="status_on">Les programmes du PC peuvent trouver le téléphone sur le Wi-Fi.</string>
     <string name="status_no_access">L\'appli a besoin d\'un accès. Voir ci-dessous.</string>
     <string name="address">Adresse : %1$s</string>
     <string name="access_title">Donner l\'accès à l\'appli</string>
@@ -12,21 +12,21 @@
     <string name="grant_files">Autoriser l\'accès aux fichiers</string>
     <string name="grant_trash">Autoriser l\'accès à la corbeille</string>
     <string name="code_title">Code d\'association</string>
-    <string name="code_hint">Dans TidyTag sur le PC, choisis Fichier > Ajouter un téléphone... et saisis le code. Garde l\'écran allumé pendant ce temps.</string>
+    <string name="code_hint">Ajoute le téléphone dans le programme sur le PC (dans TidyTag : Fichier > Ajouter un téléphone...) et saisis le code. Garde cet écran ouvert pendant ce temps.</string>
     <string name="paired_pcs">PC associés</string>
     <string name="no_pcs">Aucun pour l\'instant</string>
     <string name="remove">Retirer</string>
     <string name="last_used">Dernière utilisation : %1$s</string>
     <string name="not_used">Pas utilisé depuis la mise à jour</string>
-    <string name="channel">Serveur TidyTag</string>
-    <string name="notification">TidyTag Companion est actif</string>
+    <string name="channel">Pocket Server</string>
+    <string name="notification">Pocket Server est actif</string>
     <string name="language">Langue</string>
     <string name="phone_language">Langue du téléphone</string>
     <string name="updates">Mises à jour</string>
     <string name="auto_update">Rechercher les mises à jour automatiquement</string>
     <string name="check_now">Rechercher les mises à jour maintenant</string>
     <string name="version">Version %1$s</string>
-    <string name="update_ready">TidyTag Companion %1$s est prêt</string>
+    <string name="update_ready">Pocket Server %1$s est prêt</string>
     <string name="later">Plus tard</string>
     <string name="update_now">Mettre à jour</string>
     <string name="up_to_date">Vous avez la dernière version</string>

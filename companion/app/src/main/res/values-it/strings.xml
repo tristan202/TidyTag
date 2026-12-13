@@ -2,8 +2,8 @@
 <resources>
     <string name="title_on">Pronto</string>
     <string name="title_off">Spento</string>
-    <string name="status_off">Attivalo per usare il telefono da TidyTag sul PC.</string>
-    <string name="status_on">TidyTag sul PC può trovare il telefono sul Wi-Fi.</string>
+    <string name="status_off">Attivalo per usare il telefono dai programmi sul PC.</string>
+    <string name="status_on">I programmi sul PC possono trovare il telefono sul Wi-Fi.</string>
     <string name="status_no_access">L\'app ha bisogno dell\'accesso. Vedi sotto.</string>
     <string name="address">Indirizzo: %1$s</string>
     <string name="access_title">Concedi l\'accesso all\'app</string>
@@ -12,21 +12,21 @@
     <string name="grant_files">Consenti l\'accesso ai file</string>
     <string name="grant_trash">Consenti l\'accesso al cestino</string>
     <string name="code_title">Codice di abbinamento</string>
-    <string name="code_hint">In TidyTag sul PC scegli File > Aggiungi telefono... e digita il codice. Tieni lo schermo acceso nel frattempo.</string>
+    <string name="code_hint">Aggiungi il telefono nel programma sul PC (in TidyTag: File > Aggiungi telefono...) e digita il codice. Tieni aperta questa schermata nel frattempo.</string>
     <string name="paired_pcs">PC abbinati</string>
     <string name="no_pcs">Nessuno per ora</string>
     <string name="remove">Rimuovi</string>
     <string name="last_used">Ultimo utilizzo: %1$s</string>
     <string name="not_used">Non usato dall\'aggiornamento</string>
-    <string name="channel">Server TidyTag</string>
-    <string name="notification">TidyTag Companion è attivo</string>
+    <string name="channel">Pocket Server</string>
+    <string name="notification">Pocket Server è attivo</string>
     <string name="language">Lingua</string>
     <string name="phone_language">Lingua del telefono</string>
     <string name="updates">Aggiornamenti</string>
     <string name="auto_update">Cerca aggiornamenti automaticamente</string>
     <string name="check_now">Cerca aggiornamenti ora</string>
     <string name="version">Versione %1$s</string>
-    <string name="update_ready">TidyTag Companion %1$s è pronto</string>
+    <string name="update_ready">Pocket Server %1$s è pronto</string>
     <string name="later">Più tardi</string>
     <string name="update_now">Aggiorna ora</string>
     <string name="up_to_date">Hai la versione più recente</string>

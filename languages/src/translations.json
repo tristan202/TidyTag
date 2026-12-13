@@ -6751,13 +6751,13 @@
   "sv": "%s finns inte på telefonen",
   "es": "%s no está en el teléfono"
  },
- "Telefonen \"%s\" er ikke parret eller kan ikke nås. Start TidyTag Companion på telefonen.": {
-  "en": "The phone \"%s\" is not paired or cannot be reached. Start TidyTag Companion on the phone.",
-  "de": "Das Telefon \"%s\" ist nicht gekoppelt oder nicht erreichbar. Starte TidyTag Companion auf dem Telefon.",
-  "fr": "Le téléphone « %s » n'est pas associé ou est injoignable. Lancez TidyTag Companion sur le téléphone.",
-  "it": "Il telefono \"%s\" non è associato o non è raggiungibile. Avvia TidyTag Companion sul telefono.",
-  "sv": "Telefonen \"%s\" är inte parkopplad eller kan inte nås. Starta TidyTag Companion på telefonen.",
-  "es": "El teléfono \"%s\" no está emparejado o no se puede alcanzar. Inicie TidyTag Companion en el teléfono."
+ "Telefonen \"%s\" er ikke parret eller kan ikke nås. Start Pocket Server på telefonen.": {
+  "en": "The phone \"%s\" is not paired or cannot be reached. Start Pocket Server on the phone.",
+  "de": "Das Telefon \"%s\" ist nicht gekoppelt oder nicht erreichbar. Starte Pocket Server auf dem Telefon.",
+  "fr": "Le téléphone « %s » n'est pas associé ou est injoignable. Lancez Pocket Server sur le téléphone.",
+  "it": "Il telefono \"%s\" non è associato o non è raggiungibile. Avvia Pocket Server sul telefono.",
+  "sv": "Telefonen \"%s\" är inte parkopplad eller kan inte nås. Starta Pocket Server på telefonen.",
+  "es": "El teléfono \"%s\" no está emparejado o no se puede alcanzar. Inicie Pocket Server en el teléfono."
  },
  "Filen er åbnet kun til læsning": {
   "en": "The file is open for reading only",
@@ -6799,29 +6799,29 @@
   "sv": "Lägg till telefon...",
   "es": "Añadir teléfono..."
  },
- "Find og par en telefon med TidyTag Companion, så den vises i mappetræet": {
-  "en": "Find and pair a phone running TidyTag Companion, so it shows in the folder tree",
-  "de": "Ein Telefon mit TidyTag Companion finden und koppeln, damit es im Ordnerbaum erscheint",
-  "fr": "Trouver et associer un téléphone avec TidyTag Companion pour l'afficher dans l'arborescence",
-  "it": "Trova e associa un telefono con TidyTag Companion, così appare nell'albero delle cartelle",
-  "sv": "Hitta och parkoppla en telefon med TidyTag Companion så att den visas i mappträdet",
-  "es": "Buscar y emparejar un teléfono con TidyTag Companion para que aparezca en el árbol de carpetas"
+ "Find og par en telefon med Pocket Server, så den vises i mappetræet": {
+  "en": "Find and pair a phone running Pocket Server, so it shows in the folder tree",
+  "de": "Ein Telefon mit Pocket Server finden und koppeln, damit es im Ordnerbaum erscheint",
+  "fr": "Trouver et associer un téléphone avec Pocket Server pour l'afficher dans l'arborescence",
+  "it": "Trova e associa un telefono con Pocket Server, così appare nell'albero delle cartelle",
+  "sv": "Hitta och parkoppla en telefon med Pocket Server så att den visas i mappträdet",
+  "es": "Buscar y emparejar un teléfono con Pocket Server para que aparezca en el árbol de carpetas"
  },
- "Ingen telefon svarede. Start TidyTag Companion på telefonen, tænd den, og sørg for at telefonen og pc'en er på samme Wi-Fi.": {
-  "en": "No phone answered. Start TidyTag Companion on the phone, switch it on, and make sure the phone and the PC are on the same Wi-Fi.",
-  "de": "Kein Telefon hat geantwortet. Starte TidyTag Companion auf dem Telefon, schalte es ein und achte darauf, dass Telefon und PC im selben WLAN sind.",
-  "fr": "Aucun téléphone n'a répondu. Lancez TidyTag Companion sur le téléphone, activez-le et vérifiez que le téléphone et le PC sont sur le même Wi-Fi.",
-  "it": "Nessun telefono ha risposto. Avvia TidyTag Companion sul telefono, attivalo e assicurati che telefono e PC siano sulla stessa rete Wi-Fi.",
-  "sv": "Ingen telefon svarade. Starta TidyTag Companion på telefonen, slå på den och se till att telefonen och datorn är på samma wifi.",
-  "es": "Ningún teléfono respondió. Inicie TidyTag Companion en el teléfono, actívelo y compruebe que el teléfono y el PC están en la misma red Wi-Fi."
+ "Ingen telefon svarede. Start Pocket Server på telefonen, tænd den, og sørg for at telefonen og pc'en er på samme Wi-Fi.": {
+  "en": "No phone answered. Start Pocket Server on the phone, switch it on, and make sure the phone and the PC are on the same Wi-Fi.",
+  "de": "Kein Telefon hat geantwortet. Starte Pocket Server auf dem Telefon, schalte es ein und achte darauf, dass Telefon und PC im selben WLAN sind.",
+  "fr": "Aucun téléphone n'a répondu. Lancez Pocket Server sur le téléphone, activez-le et vérifiez que le téléphone et le PC sont sur le même Wi-Fi.",
+  "it": "Nessun telefono ha risposto. Avvia Pocket Server sul telefono, attivalo e assicurati che telefono e PC siano sulla stessa rete Wi-Fi.",
+  "sv": "Ingen telefon svarade. Starta Pocket Server på telefonen, slå på den och se till att telefonen och datorn är på samma wifi.",
+  "es": "Ningún teléfono respondió. Inicie Pocket Server en el teléfono, actívelo y compruebe que el teléfono y el PC están en la misma red Wi-Fi."
  },
- "Telefonen svarer ikke (%s). Er TidyTag Companion tændt, og er telefonen på samme Wi-Fi?": {
-  "en": "The phone does not answer (%s). Is TidyTag Companion switched on, and is the phone on the same Wi-Fi?",
-  "de": "Das Telefon antwortet nicht (%s). Ist TidyTag Companion eingeschaltet und ist das Telefon im selben WLAN?",
-  "fr": "Le téléphone ne répond pas (%s). TidyTag Companion est-il activé et le téléphone est-il sur le même Wi-Fi ?",
-  "it": "Il telefono non risponde (%s). TidyTag Companion è attivo e il telefono è sulla stessa rete Wi-Fi?",
-  "sv": "Telefonen svarar inte (%s). Är TidyTag Companion påslaget och är telefonen på samma wifi?",
-  "es": "El teléfono no responde (%s). ¿Está activado TidyTag Companion y está el teléfono en la misma red Wi-Fi?"
+ "Telefonen svarer ikke (%s). Er Pocket Server tændt, og er telefonen på samme Wi-Fi?": {
+  "en": "The phone does not answer (%s). Is Pocket Server switched on, and is the phone on the same Wi-Fi?",
+  "de": "Das Telefon antwortet nicht (%s). Ist Pocket Server eingeschaltet und ist das Telefon im selben WLAN?",
+  "fr": "Le téléphone ne répond pas (%s). Pocket Server est-il activé et le téléphone est-il sur le même Wi-Fi ?",
+  "it": "Il telefono non risponde (%s). Pocket Server è attivo e il telefono è sulla stessa rete Wi-Fi?",
+  "sv": "Telefonen svarar inte (%s). Är Pocket Server påslaget och är telefonen på samma wifi?",
+  "es": "El teléfono no responde (%s). ¿Está activado Pocket Server y está el teléfono en la misma red Wi-Fi?"
  },
  "Telefonen svarede: %s": {
   "en": "The phone answered: %s",
@@ -6847,13 +6847,13 @@
   "sv": "Lägg till telefon",
   "es": "Añadir teléfono"
  },
- "Telefoner med TidyTag Companion på dit Wi-Fi:": {
-  "en": "Phones with TidyTag Companion on your Wi-Fi:",
-  "de": "Telefone mit TidyTag Companion in deinem WLAN:",
-  "fr": "Téléphones avec TidyTag Companion sur votre Wi-Fi :",
-  "it": "Telefoni con TidyTag Companion sulla tua rete Wi-Fi:",
-  "sv": "Telefoner med TidyTag Companion på ditt wifi:",
-  "es": "Teléfonos con TidyTag Companion en su Wi-Fi:"
+ "Telefoner med Pocket Server på dit Wi-Fi:": {
+  "en": "Phones with Pocket Server on your Wi-Fi:",
+  "de": "Telefone mit Pocket Server in deinem WLAN:",
+  "fr": "Téléphones avec Pocket Server sur votre Wi-Fi :",
+  "it": "Telefoni con Pocket Server sulla tua rete Wi-Fi:",
+  "sv": "Telefoner med Pocket Server på ditt wifi:",
+  "es": "Teléfonos con Pocket Server en su Wi-Fi:"
  },
  "Parringskode (vises i appen på telefonen):": {
   "en": "Pairing code (shown in the app on the phone):",
@@ -6863,13 +6863,13 @@
   "sv": "Parkopplingskod (visas i appen på telefonen):",
   "es": "Código de emparejamiento (se muestra en la app del teléfono):"
  },
- "Koden passede ikke, eller appen er ikke åben på telefonens skærm. Åbn TidyTag Companion, og prøv igen med koden, den viser nu.": {
-  "en": "The code did not match, or the app is not open on the phone's screen. Open TidyTag Companion and try again with the code it shows now.",
-  "de": "Der Code stimmt nicht, oder die App ist auf dem Telefon nicht geöffnet. Öffne TidyTag Companion und versuche es erneut mit dem angezeigten Code.",
-  "fr": "Le code ne correspond pas, ou l'application n'est pas ouverte sur l'écran du téléphone. Ouvrez TidyTag Companion et réessayez avec le code affiché.",
-  "it": "Il codice non corrisponde, oppure l'app non è aperta sullo schermo del telefono. Apri TidyTag Companion e riprova con il codice mostrato ora.",
-  "sv": "Koden stämde inte, eller så är appen inte öppen på telefonens skärm. Öppna TidyTag Companion och försök igen med koden den visar nu.",
-  "es": "El código no coincide o la app no está abierta en la pantalla del teléfono. Abra TidyTag Companion e inténtelo de nuevo con el código que muestra ahora."
+ "Koden passede ikke, eller parringen er lukket på telefonen. Tryk Tilføj pc i Pocket Server, og prøv igen med koden, den viser.": {
+  "en": "The code did not match, or pairing has closed on the phone. Tap Add PC in Pocket Server and try again with the code it shows.",
+  "de": "Der Code stimmt nicht, oder die Kopplung auf dem Telefon ist geschlossen. Tippe in Pocket Server auf PC hinzufügen und versuche es erneut mit dem angezeigten Code.",
+  "fr": "Le code ne correspond pas, ou l'association est fermée sur le téléphone. Touchez Ajouter un PC dans Pocket Server et réessayez avec le code affiché.",
+  "it": "Il codice non corrisponde, oppure l'associazione è chiusa sul telefono. Tocca Aggiungi PC in Pocket Server e riprova con il codice mostrato.",
+  "sv": "Koden stämde inte, eller så är parkopplingen stängd på telefonen. Tryck på Lägg till dator i Pocket Server och försök igen med koden den visar.",
+  "es": "El código no coincide o el emparejamiento está cerrado en el teléfono. Toque Añadir PC en Pocket Server e inténtelo de nuevo con el código que muestra."
  },
  "Kommer i en senere version": {
   "en": "Coming in a later version",

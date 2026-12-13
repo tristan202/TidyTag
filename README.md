@@ -41,17 +41,17 @@ normally have; the setup installs it if it is missing.
   extensions, font size, a fixed start folder, a "Recent folders" menu, expand/collapse folders.
 - Playlists (.m3u8/.m3u) with configurable #EXTINF text, relative or full paths, a playlist folder and
   a quick save without a dialog.
-- Tag directly on an Android phone with the TidyTag Companion app (`TidyTag-Companion-<version>.apk`
-  on the release page, Android 11 or newer). The app is one screen of cards:
-  - **Status**: a switch and a dot that turns green ("Ready") when the app is on, with the phone's
-    address on the network.
-  - **Access**: shown only while something is missing. Step 1 gives access to the files, step 2 to
-    Android's trash, each with its own button.
-  - **Pairing code**: six large digits, shown only while TidyTag can pair. In TidyTag choose
-    File > Add phone... and type the code; keep the phone's screen on meanwhile.
-  - **Paired PCs**: each PC with a Remove button.
+- Tag directly on an Android phone with the Pocket Server app (formerly TidyTag Companion;
+  `PocketServer-<version>.apk` on the release page, Android 11 or newer). It also works with the
+  Total Commander plugin. The main screen has two cards:
+  - **Status**: a switch and a dot that turns green ("Ready") when the app is on. It switches itself
+    off after 30 minutes without use (Settings > Battery), and its notification has a Switch off button.
+  - **Paired PCs**: each PC with Rename and Remove, and **Add PC**, which shows a six-digit code to
+    type in TidyTag under File > Add phone...
+  - An **Access** card appears only while access to the files or Android's trash is missing.
+  - The gear opens Settings: language, battery and updates (the app updates itself from the release page).
 
-  <img src="docs/images/companion-app.png" alt="TidyTag Companion: status, pairing code and paired PCs" width="420">
+  <img src="docs/images/companion-app.png" alt="Pocket Server: status and paired PCs" width="420">
 
   The colours follow the phone's light or dark mode. The app speaks English, Danish, German, Spanish,
   French, Italian and Swedish: it follows the phone's language, or pick one on the app's own
@@ -206,7 +206,7 @@ $env:TIDYTAG_CORPUS = "$env:TEMP\tidytag-corpus"; cargo test -p tidytag-core --t
 ```
 Without `TIDYTAG_CORPUS` they are skipped.
 
-**Phone tests.** They run against the Companion's desktop jar, which serves a folder like a phone
+**Phone tests.** They run against the phone app's desktop jar, which serves a folder like a phone
 (build it with `companion\gradlew.bat -p companion :core:desktopJar` and JDK 17). Without the two
 variables they are skipped; with `TIDYTAG_CORPUS` too, tag writing on the phone is compared byte
 for byte with the PC:
@@ -216,7 +216,7 @@ $env:TIDYTAG_JAVA = "$env:LOCALAPPDATA\TidyTagBuildTools\jdk17\bin\java.exe"
 cd src-tauri; cargo test -p tidytag-core phone
 ```
 
-### TidyTag Companion (Android app)
+### Pocket Server (Android app)
 The app is in `companion\`. It needs JDK 17 and the Android SDK (platform 35, build-tools 35):
 ```
 set JAVA_HOME=<path to JDK 17>
@@ -234,8 +234,9 @@ fr, it, sv); `res\xml\locales_config.xml` lists them for Android's per-app langu
 ## Making a release
 1. Set the new version in `package.json` and `src-tauri\Cargo.toml` (they must match).
 2. Run `powershell -ExecutionPolicy Bypass -File tools\make-release.ps1`. It builds the release, the
-   installer (`TidyTag-<version>-setup.exe`), a portable zip and the signed companion APK
-   (`TidyTag-Companion-<version>.apk`), and prints their SHA-256 checksums. The files end up in
+   installer (`TidyTag-<version>-setup.exe`), a portable zip and the signed phone app
+   (`PocketServer-<version>.apk`, plus the same file as `TidyTag-Companion-<version>.apk` for apps
+   2.1.4 and older, which look for that name), and prints their SHA-256 checksums. The files end up in
    `release\`. `-NoApk` skips the Android app.
    - The APK is signed with the key in `%USERPROFILE%\.tidytag` (`release.jks` and
      `release.properties`, never in the repository). Create it once with

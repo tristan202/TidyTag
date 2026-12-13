@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 pub const PHONE_PREFIX: &str = r"\\TidyTag-Phone\";
-const TELEFON_IKKE_FUNDET: &str = "Telefonen \"%s\" er ikke parret eller kan ikke nås. Start TidyTag Companion på telefonen.";
+const TELEFON_IKKE_FUNDET: &str = "Telefonen \"%s\" er ikke parret eller kan ikke nås. Start Pocket Server på telefonen.";
 const KUN_LAESNING: &str = "Filen er åbnet kun til læsning";
 const BLOCK: i64 = 65536;
 const FLUSH_AT: usize = 1024 * 1024;

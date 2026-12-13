@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- languages offered under Settings > Apps > TidyTag Companion > Language -->
+<!-- languages offered under Settings > Apps > Pocket Server > Language -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en" />
     <locale android:name="da" />

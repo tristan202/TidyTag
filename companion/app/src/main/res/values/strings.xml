@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">TidyTag Companion</string>
+    <string name="app_name" translatable="false">Pocket Server</string>
     <string name="title_on">Ready</string>
     <string name="title_off">Off</string>
-    <string name="status_off">Switch on to use the phone from TidyTag on your PC.</string>
-    <string name="status_on">TidyTag on the PC can find the phone on Wi-Fi.</string>
+    <string name="status_off">Switch on to use the phone from programs on your PC.</string>
+    <string name="status_on">Programs on the PC can find the phone on Wi-Fi.</string>
     <string name="status_no_access">The app needs access. See below.</string>
     <string name="address">Address: %1$s</string>
     <string name="access_title">Give the app access</string>
@@ -13,21 +13,21 @@
     <string name="grant_files">Allow access to files</string>
     <string name="grant_trash">Allow access to the trash</string>
     <string name="code_title">Pairing code</string>
-    <string name="code_hint">Choose File > Add phone... in TidyTag on the PC and type the code. Keep the screen on meanwhile.</string>
+    <string name="code_hint">Add the phone in the program on the PC (in TidyTag: File > Add phone...) and type the code. Keep this screen open meanwhile.</string>
     <string name="paired_pcs">Paired PCs</string>
     <string name="no_pcs">None yet</string>
     <string name="remove">Remove</string>
     <string name="last_used">Last used: %1$s</string>
     <string name="not_used">Not used since the update</string>
-    <string name="channel">TidyTag server</string>
-    <string name="notification">TidyTag Companion is running</string>
+    <string name="channel">Pocket Server</string>
+    <string name="notification">Pocket Server is running</string>
     <string name="language">Language</string>
     <string name="phone_language">Phone\'s language</string>
     <string name="updates">Updates</string>
     <string name="auto_update">Check for updates automatically</string>
     <string name="check_now">Check for updates now</string>
     <string name="version">Version %1$s</string>
-    <string name="update_ready">TidyTag Companion %1$s is ready</string>
+    <string name="update_ready">Pocket Server %1$s is ready</string>
     <string name="later">Later</string>
     <string name="update_now">Update now</string>
     <string name="up_to_date">You have the newest version</string>

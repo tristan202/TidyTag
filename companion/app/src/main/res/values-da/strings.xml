@@ -2,8 +2,8 @@
 <resources>
     <string name="title_on">Klar</string>
     <string name="title_off">Slukket</string>
-    <string name="status_off">Tænd for at bruge telefonen fra TidyTag på din pc.</string>
-    <string name="status_on">TidyTag på pc\'en kan finde telefonen på Wi-Fi.</string>
+    <string name="status_off">Tænd for at bruge telefonen fra programmer på din pc.</string>
+    <string name="status_on">Programmer på pc\'en kan finde telefonen på Wi-Fi.</string>
     <string name="status_no_access">Appen mangler adgang. Se nedenfor.</string>
     <string name="address">Adresse: %1$s</string>
     <string name="access_title">Giv appen adgang</string>
@@ -12,21 +12,21 @@
     <string name="grant_files">Giv adgang til filer</string>
     <string name="grant_trash">Giv adgang til papirkurv</string>
     <string name="code_title">Parringskode</string>
-    <string name="code_hint">Vælg Fil > Tilføj telefon... i TidyTag på pc\'en, og skriv koden. Hold skærmen tændt imens.</string>
+    <string name="code_hint">Tilføj telefonen i programmet på pc\'en (i TidyTag: Fil > Tilføj telefon...), og skriv koden. Hold denne skærm åben imens.</string>
     <string name="paired_pcs">Parrede pc\'er</string>
     <string name="no_pcs">Ingen endnu</string>
     <string name="remove">Fjern</string>
     <string name="last_used">Sidst brugt: %1$s</string>
     <string name="not_used">Ikke brugt siden opdateringen</string>
-    <string name="channel">TidyTag-server</string>
-    <string name="notification">TidyTag Companion kører</string>
+    <string name="channel">Pocket Server</string>
+    <string name="notification">Pocket Server kører</string>
     <string name="language">Sprog</string>
     <string name="phone_language">Telefonens sprog</string>
     <string name="updates">Opdateringer</string>
     <string name="auto_update">Søg automatisk efter opdateringer</string>
     <string name="check_now">Søg efter opdateringer nu</string>
     <string name="version">Version %1$s</string>
-    <string name="update_ready">TidyTag Companion %1$s er klar</string>
+    <string name="update_ready">Pocket Server %1$s er klar</string>
     <string name="later">Senere</string>
     <string name="update_now">Opdatér nu</string>
     <string name="up_to_date">Du har den nyeste version</string>

@@ -2,8 +2,8 @@
 <resources>
     <string name="title_on">Klar</string>
     <string name="title_off">Av</string>
-    <string name="status_off">Slå på för att använda telefonen från TidyTag på datorn.</string>
-    <string name="status_on">TidyTag på datorn kan hitta telefonen via wifi.</string>
+    <string name="status_off">Slå på för att använda telefonen från program på datorn.</string>
+    <string name="status_on">Program på datorn kan hitta telefonen via wifi.</string>
     <string name="status_no_access">Appen behöver åtkomst. Se nedan.</string>
     <string name="address">Adress: %1$s</string>
     <string name="access_title">Ge appen åtkomst</string>
@@ -12,21 +12,21 @@
     <string name="grant_files">Tillåt åtkomst till filer</string>
     <string name="grant_trash">Tillåt åtkomst till papperskorgen</string>
     <string name="code_title">Parkopplingskod</string>
-    <string name="code_hint">Välj Fil > Lägg till telefon... i TidyTag på datorn och skriv in koden. Håll skärmen tänd under tiden.</string>
+    <string name="code_hint">Lägg till telefonen i programmet på datorn (i TidyTag: Fil > Lägg till telefon...) och skriv in koden. Håll den här skärmen öppen under tiden.</string>
     <string name="paired_pcs">Parkopplade datorer</string>
     <string name="no_pcs">Inga ännu</string>
     <string name="remove">Ta bort</string>
     <string name="last_used">Senast använd: %1$s</string>
     <string name="not_used">Inte använd sedan uppdateringen</string>
-    <string name="channel">TidyTag-server</string>
-    <string name="notification">TidyTag Companion körs</string>
+    <string name="channel">Pocket Server</string>
+    <string name="notification">Pocket Server körs</string>
     <string name="language">Språk</string>
     <string name="phone_language">Telefonens språk</string>
     <string name="updates">Uppdateringar</string>
     <string name="auto_update">Sök efter uppdateringar automatiskt</string>
     <string name="check_now">Sök efter uppdateringar nu</string>
     <string name="version">Version %1$s</string>
-    <string name="update_ready">TidyTag Companion %1$s är klar</string>
+    <string name="update_ready">Pocket Server %1$s är klar</string>
     <string name="later">Senare</string>
     <string name="update_now">Uppdatera nu</string>
     <string name="up_to_date">Du har den senaste versionen</string>

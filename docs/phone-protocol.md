@@ -1,4 +1,4 @@
-# TidyTag Companion protocol (v1)
+# Pocket Server protocol (v1)
 
 ## Connection
 
