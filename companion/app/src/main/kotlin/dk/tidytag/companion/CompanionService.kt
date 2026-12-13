@@ -79,6 +79,7 @@ class CompanionService : Service() {
             val storage = AndroidStorage(this)
             val s = CompanionServer(storage, MediaScanHooks(this, storage), PORT, tokens(this))
             s.deviceName = Build.MODEL
+            s.appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
             s.deviceId = deviceId(this)
             s.onPaired = { pc -> lastClient = pc }
             s.start(fi.iki.elonen.NanoHTTPD.SOCKET_READ_TIMEOUT, false)
@@ -86,7 +87,7 @@ class CompanionService : Service() {
             // broadcasts are dropped by some Wi-Fi drivers without this lock
             multicastLock = (getSystemService(WIFI_SERVICE) as WifiManager)
                 .createMulticastLock("TidyTag").apply { setReferenceCounted(false); acquire() }
-            discovery = Discovery { Json.obj("name" to s.deviceName, "port" to PORT, "id" to s.deviceId) }
+            discovery = Discovery { Json.obj("name" to s.deviceName, "port" to PORT, "id" to s.deviceId, "version" to s.appVersion) }
                 .also { it.start() }
             // with the screen off the phone would slow its Wi-Fi and let the CPU sleep mid-transfer;
             // held only while switched on, and the server switches off after long idle

@@ -47,6 +47,15 @@ class ServerTest {
     }
 
     @Test
+    fun versionHeader() {
+        assertFalse(call("GET", "/v1/list?path=").headers().firstValue("X-TidyTag-Version").isPresent, "no version set")
+        server.appVersion = "9.9.9"
+        assertEquals("9.9.9", call("GET", "/v1/list?path=").headers().firstValue("X-TidyTag-Version").orElse(""))
+        assertEquals("9.9.9", call("GET", "/v1/nope").headers().firstValue("X-TidyTag-Version").orElse(""), "errors too")
+        assertEquals("9.9.9", call("GET", "/v1/list?path=", tok = null).headers().firstValue("X-TidyTag-Version").orElse(""), "and unpaired")
+    }
+
+    @Test
     fun listShowsFilesAndFolders() {
         File(root, "Music/Rock").mkdirs()
         File(root, "Music/a.mp3").writeBytes(ByteArray(10))

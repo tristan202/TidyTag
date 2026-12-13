@@ -15,6 +15,8 @@ class CompanionServer(
     /** Set by the app to name itself in pairing answers; id is a stable random device id. */
     var deviceName: String = "Phone"
     var deviceId: String = "test"
+    /** The app's version, sent as X-TidyTag-Version on every answer when set (clients name it in messages). */
+    var appVersion: String = ""
     /** Called after a successful pairing (the app shows the new PC). */
     var onPaired: ((String) -> Unit)? = null
     /** When a request last came or ended (epoch millis): the app switches off after long idle. */
@@ -23,7 +25,7 @@ class CompanionServer(
 
     override fun serve(session: IHTTPSession): Response = try {
         lastUse = System.currentTimeMillis()
-        handle(session)
+        handle(session).also { if (appVersion.isNotEmpty()) it.addHeader("X-TidyTag-Version", appVersion) }
     } finally {
         lastUse = System.currentTimeMillis()
     }

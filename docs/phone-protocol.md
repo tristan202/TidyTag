@@ -4,6 +4,7 @@
 
 - HTTP/1.1 on the local network. The default port is 47100.
 - Every request except `/v1/pair` carries the header `X-TidyTag-Token: <token>`. A missing or unknown token gives `401`.
+- Since Pocket Server 2.1.6 every answer carries `X-TidyTag-Version: <app version>`.
 - Paths are relative to the phone's shared storage (`/storage/emulated/0`), are UTF-8 and use `/` as separator. The following are refused with `400`:
   - `..` that leaves the root
   - absolute paths
@@ -46,7 +47,7 @@ After `write`, `truncate`, `rename` (both paths), `copy` (target), `trash`, `del
 ## Discovery
 
 - TidyTag sends the UDP datagram `TIDYTAG?` as a broadcast to port 47101.
-- An app that is switched on answers with JSON `{"name","port","id"}`. `id` is a stable random device id.
+- An app that is switched on answers with JSON `{"name","port","id","version"}`. `id` is a stable random device id; `version` (since 2.1.6) is the app's version.
 
 ## Safe saving (how TidyTag uses it)
 
