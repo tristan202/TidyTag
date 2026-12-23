@@ -23,7 +23,8 @@ try {
   $env:TIDYTAG_STORE_PASSWORD = $p.storePassword
   $env:TIDYTAG_KEY_ALIAS = $p.keyAlias
   $env:TIDYTAG_KEY_PASSWORD = $p.keyPassword
-  if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk" }
+  # in %USERPROFILE%, not %LOCALAPPDATA%: what the Claude app writes there is only visible to it
+  if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = "$env:USERPROFILE\TidyTagBuildTools\android-sdk" }
   if (-not $env:NDK_HOME) { $env:NDK_HOME = "$env:ANDROID_HOME\ndk\27.3.13750724" }
   # this build needs JDK 21 (the Pocket Server one needs 17); another place: TIDYTAG_JDK21
   $env:JAVA_HOME = if ($env:TIDYTAG_JDK21) { $env:TIDYTAG_JDK21 } else { "$env:USERPROFILE\tools\rea\jdk-21.0.12.1+1" }

@@ -242,7 +242,7 @@ The app is in `android\`: a Tauri project that uses `src-tauri\core` and the PC 
 directly. Its screen is `renderer\mobile.html`, `mobile.css` and `mobile.js`; cleaning and character
 repair are in `renderer\tagfix.js`. It needs the Android SDK with NDK 27, JDK 21 and Rust's Android targets:
 ```
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; $env:NDK_HOME = "$env:ANDROID_HOME\ndk\27.3.13750724"; $env:JAVA_HOME = "<path to JDK 21>"
+$env:ANDROID_HOME = "<path to the Android SDK>"; $env:NDK_HOME = "$env:ANDROID_HOME\ndk\27.3.13750724"; $env:JAVA_HOME = "<path to JDK 21>"
 cd android; npm run tauri -- android build --debug --target x86_64 --apk
 cd android\src-tauri; cargo test --lib
 ```
