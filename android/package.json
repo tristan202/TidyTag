@@ -1,0 +1,7 @@
+{
+  "name": "tidytag-android",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri"
+  }
+}

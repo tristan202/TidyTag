@@ -93,7 +93,16 @@ pub fn utf16(b: &[u8], p: i64, len: i64, big_endian: bool) -> String {
 
 pub fn raw_utf8(b: &[u8], p: i64, len: i64) -> String {
     match clamp(b, p, len) {
-        Some((p, len)) => String::from_utf8_lossy(&b[p..p + len]).into_owned(),
+        // bytes that are not UTF-8 are shown as Latin-1 (some programs write that into UTF-8 fields):
+        // a replacement character would lose them for good at the next save
+        Some((p, len)) => {
+            let mut out = String::with_capacity(len);
+            for c in b[p..p + len].utf8_chunks() {
+                out.push_str(c.valid());
+                out.extend(c.invalid().iter().map(|&x| x as char));
+            }
+            out
+        }
         None => String::new(),
     }
 }
@@ -200,6 +209,7 @@ mod tests {
         assert_eq!(id3_genre_name(255), "");
         assert_eq!(id3_genre_index("rock"), 17);
         assert_eq!(latin1(&[0xC6], 0, 1), "Æ");
+        assert_eq!(raw_utf8(b"\xC3\xA6 \xE6\xF8\xE5", 0, 6), "æ æøå");
         assert_eq!(utf16(b"\xFF\xFEA\x00", 0, 4, false), "A");
         assert_eq!(clean_tag_text("a\0b\0\0"), "a; b");
         assert_eq!(pascal_trim("\u{A0}x "), "\u{A0}x");

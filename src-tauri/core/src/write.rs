@@ -10,6 +10,8 @@ use std::path::Path;
 pub struct WriteOptions {
     /// [Tags] ID3Unicode: ID3v2.3 text is always UTF-16 (otherwise Latin-1 when it fits)
     pub id3_always_unicode: bool,
+    /// MP3 text in this encoding whatever the tag had: 1 = UTF-16, 3 = UTF-8 (makes it ID3v2.4)
+    pub id3_encoding: Option<u8>,
     /// [Main] AlbumArtistRule: 0 = none, 1 = copy Artist if Album artist is empty, 2 = always
     pub album_artist_rule: u8,
     /// [Editor] KeepTimestamp

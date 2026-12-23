@@ -18,6 +18,9 @@ Get the latest version from [Releases](https://github.com/tristan202/TidyTag/rel
 - `TidyTag-<version>-portable.zip` runs without installation: unpack it anywhere and start
   `TidyTag.exe`.
 
+- `TidyTag-Android-<version>.apk` is TidyTag for the phone itself (Android 11 or newer); see
+  [TidyTag for Android](#tidytag-for-android).
+
 Settings are kept in `%LOCALAPPDATA%\TidyTag` in both cases, and neither the setup nor the
 uninstaller deletes them. The program is not code-signed, so Windows SmartScreen may warn about an
 unknown publisher the first time. TidyTag needs Microsoft Edge WebView2, which Windows 10 and 11
@@ -136,6 +139,23 @@ normally have; the setup installs it if it is missing.
 - Export to CSV (Excel: semicolon + BOM), CSV (comma), text, HTML and XML with selectable columns.
 - Import from CSV/XLSX with a preview, matched on path or file name.
 
+### TidyTag for Android
+Tags the music files on the phone, without a PC. Open a folder, tick files (or none for all of them)
+and choose a tool. Every tool shows the changes first, and each file can be left out.
+- **Edit tags** in one or several files.
+- **Tags from file name** and **File name from tags** with the PC's masks; renaming can be undone.
+- **Cover**: from the web (MusicBrainz / Cover Art Archive), a picture on the phone or the folder's
+  cover; save as folder.jpg, resize, remove.
+- **MP3Gain**: changes the volume in the MP3 files themselves in 1.5 dB steps without re-encoding, per
+  song or per album. The steps are kept in the file (`MP3GAIN_UNDO`), so it can be undone later. Other
+  formats get ReplayGain tags.
+- **Clean tags**: extra spaces, invisible characters, web addresses, underscores, upper/lower case.
+- **Fix characters**: text such as `BlÃ¥` or `R°dgr°d` becomes `Blå` and `Rødgrød`, automatically or with
+  a character set picked from examples; file names too. MP3 text can be saved as UTF-16 or UTF-8.
+
+It asks for "All files access", which it needs to change music files, and updates itself from the
+release page.
+
 ### Supported formats
 | Format | Read | Write | Tags |
 |---|---|---|---|
@@ -182,6 +202,7 @@ A development build never changes the Explorer menu: only an installed (release)
 - `src-tauri/core/`: the engine, without UI: tag readers and writers, rename, export/import,
   ReplayGain and BPM/key, phones, the settings file.
 - `src-tauri/src/`: the Tauri commands and Windows shell integration.
+- `android/`: TidyTag for Android; `companion/`: Pocket Server.
 - `renderer/`: plain JavaScript, no framework or bundler. `menudata.js` holds the menus, actions and
   texts taken from 1.2; `strings.js` is generated (see [Translations](#translations)).
 - `installer/`: the NSIS template (Tauri's own, changed to install into `Programs\TidyTag` and never
@@ -216,6 +237,17 @@ $env:TIDYTAG_JAVA = "$env:LOCALAPPDATA\TidyTagBuildTools\jdk17\bin\java.exe"
 cd src-tauri; cargo test -p tidytag-core phone
 ```
 
+### TidyTag for Android (the app)
+The app is in `android\`: a Tauri project that uses `src-tauri\core` and the PC app's command files
+directly. Its screen is `renderer\mobile.html`, `mobile.css` and `mobile.js`; cleaning and character
+repair are in `renderer\tagfix.js`. It needs the Android SDK with NDK 27, JDK 21 and Rust's Android targets:
+```
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; $env:NDK_HOME = "$env:ANDROID_HOME\ndk\27.3.13750724"; $env:JAVA_HOME = "<path to JDK 21>"
+cd android; npm run tauri -- android build --debug --target x86_64 --apk
+cd android\src-tauri; cargo test --lib
+```
+`tools\build-android.ps1` builds the signed APK alone.
+
 ### Pocket Server (Android app)
 The app is in `companion\`. It needs JDK 17 and the Android SDK (platform 35, build-tools 35):
 ```
@@ -236,14 +268,14 @@ fr, it, sv); `res\xml\locales_config.xml` lists them for Android's per-app langu
 2. Run `powershell -ExecutionPolicy Bypass -File tools\make-release.ps1`. It builds the release, the
    installer (`TidyTag-<version>-setup.exe`), a portable zip and the signed phone app
    (`PocketServer-<version>.apk`, plus the same file as `TidyTag-Companion-<version>.apk` for apps
-   2.1.4 and older, which look for that name), and prints their SHA-256 checksums. The files end up in
-   `release\`. `-NoApk` skips the Android app.
+   2.1.4 and older, which look for that name), TidyTag for Android (`TidyTag-Android-<version>.apk`), and prints their SHA-256 checksums. The files end up in
+   `release\`. `-NoApk` skips the Android apps.
    - The APK is signed with the key in `%USERPROFILE%\.tidytag` (`release.jks` and
      `release.properties`, never in the repository). Create it once with
      `powershell -ExecutionPolicy Bypass -File tools\make-key.ps1`, which asks for the password.
      Without it the script makes a debug-signed APK. Back up the key and its password: updates to
      an installed app must be signed with the same key.
-3. On GitHub: *Releases > Draft a new release*, create the tag (e.g. `2.0.0`), attach the three files
+3. On GitHub: *Releases > Draft a new release*, create the tag (e.g. `2.0.0`), attach the files
    and publish.
 
 ## Translations

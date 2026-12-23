@@ -1,10 +1,13 @@
 //! Renaming files and folders from their tags with a mask such as '%1 - %2' or
 //! '%1\%3\%6 - %2' (port of renamecore.pas). Plan (preview), execute and undo are plain
-//! functions. Paths are Windows path strings, compared without regard to case as Windows does.
+//! functions. Paths are path strings with the system's separator, compared without regard to case as
+//! Windows (and Android's shared storage) does.
 
 use crate::model::{AudioInfo, TagField};
 use crate::text::{pascal_round, pascal_trim};
 use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) const SEP: char = std::path::MAIN_SEPARATOR;
 
 // from: TCaseMode — the ini's Case value is the index
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -215,7 +218,7 @@ pub(crate) fn extract_file_ext(p: &str) -> &str {
 }
 
 fn include_trailing(p: &str) -> String {
-    if p.ends_with('\\') || p.ends_with('/') { p.to_string() } else { format!("{p}\\") }
+    if p.ends_with('\\') || p.ends_with('/') { p.to_string() } else { format!("{p}{SEP}") }
 }
 
 fn exclude_trailing(p: &str) -> String {
@@ -224,6 +227,7 @@ fn exclude_trailing(p: &str) -> String {
 }
 
 // from: ExpandFileName — '/' becomes '\', and '.' and '..' parts are resolved
+#[cfg(windows)]
 fn expand_file_name(p: &str) -> String {
     let p = p.replace('/', "\\");
     let (root, rest) = if p.starts_with("\\\\") {
@@ -255,6 +259,21 @@ fn expand_file_name(p: &str) -> String {
         r.push('\\');
     }
     r
+}
+
+#[cfg(not(windows))]
+fn expand_file_name(p: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    for part in p.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                out.pop();
+            }
+            x => out.push(x),
+        }
+    }
+    format!("/{}", out.join("/"))
 }
 
 fn path_exists(p: &str) -> bool {
@@ -369,7 +388,7 @@ fn clean_component(s: &str) -> String {
 // from: IsAbsoluteMaskPath
 fn is_absolute_mask_path(s: &str) -> bool {
     let b = s.as_bytes();
-    b.len() >= 3 && b[1] == b':' && b[2] == b'\\'
+    cfg!(windows) && b.len() >= 3 && b[1] == b':' && b[2] == b'\\'
 }
 
 // from: IsWordChar
@@ -524,11 +543,11 @@ fn expand_mask_path(mask: &str, v: &MaskValues, opt: &RenameOptions) -> (String,
     if opt.spaces_to_underscores {
         res = res.replace(' ', "_");
     }
-    // rebuild the path from cleaned components; '/' in the mask also separates folders
-    res = res.replace('/', "\\");
+    // rebuild the path from cleaned components; both '/' and '\' in the mask separate folders
+    res = res.replace(['/', '\\'], std::path::MAIN_SEPARATOR_STR);
     let absolute = is_absolute_mask_path(&res);
     let mut out = String::new();
-    for (n, part) in res.split('\\').enumerate() {
+    for (n, part) in res.split(SEP).enumerate() {
         if absolute && n == 0 {
             out = part.to_string();
             continue;
@@ -538,7 +557,7 @@ fn expand_mask_path(mask: &str, v: &MaskValues, opt: &RenameOptions) -> (String,
             return (String::new(), String::new());
         }
         if !out.is_empty() {
-            out.push('\\');
+            out.push(SEP);
         }
         out.push_str(&c);
     }

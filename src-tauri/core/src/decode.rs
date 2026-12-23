@@ -11,7 +11,10 @@ const UNKNOWN_FORMAT: &str = "ukendt lydformat";
 const NO_AUDIO: &str = "ingen lyddata";
 const MF_MISSING: &str = "Windows Media Foundation findes ikke på denne computer";
 /// rsKanIkkeAabnes and rsAfkodningsfejl; sent as "<text>|<arg>"
+#[cfg(not(target_os = "android"))]
 const CANNOT_OPEN: &str = "filen kan ikke afkodes af Windows (codec mangler?) – fejl %s";
+#[cfg(target_os = "android")]
+const CANNOT_OPEN: &str = "filen kan ikke afkodes af telefonen (fejl %s)";
 const DECODE_ERROR: &str = "afkodningsfejl %s";
 
 /// Where decoded audio goes: the format (again when it changes), then interleaved floats.
@@ -225,8 +228,15 @@ pub fn decode_audio(path: &Path, sink: &mut dyn PcmSink, cancel: &AtomicBool) ->
             Err(DecodeError::NotPcm) => {}
         }
     }
+    #[cfg(target_os = "android")]
+    return mediacodec::decode(path, sink, cancel);
+    #[cfg(not(target_os = "android"))]
     decode_with_media_foundation(path, sink, cancel)
 }
+
+/// Android's own decoders (libmediandk).
+#[cfg(target_os = "android")]
+mod mediacodec;
 
 /// True when Media Foundation could be loaded and started (once per process).
 // from: MediaFoundationAvailable

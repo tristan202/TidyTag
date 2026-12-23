@@ -120,7 +120,7 @@ fn rename_path(old: &str, new_name: &str) -> Result<LogItem, String> {
     if !valid_file_name(new_name) {
         return Err("invalid".into());
     }
-    let dir = &old[..old.rfind('\\').map(|i| i + 1).unwrap_or(0)];
+    let dir = &old[..old.rfind(std::path::MAIN_SEPARATOR).map(|i| i + 1).unwrap_or(0)];
     let mut plan = vec![PlanItem { old_name: old.to_string(), new_name: format!("{dir}{new_name}"), status: RenameStatus::Ok, detail: String::new() }];
     let mut log = execute_rename(&mut plan);
     match plan[0].status {

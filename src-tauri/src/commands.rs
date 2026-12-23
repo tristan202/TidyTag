@@ -341,6 +341,8 @@ pub(crate) fn write_options() -> WriteOptions {
     let bool = |s: &str, k: &str| get(s, k).is_some_and(|v| ini_true(&v));
     WriteOptions {
         id3_always_unicode: bool("Tags", "ID3Unicode"),
+        // only set by the Android app: 1 = UTF-16, 3 = UTF-8
+        id3_encoding: get("Tags", "ID3Encoding").and_then(|v| v.trim().parse().ok()).filter(|v| matches!(v, 1 | 3)),
         album_artist_rule: get("Main", "AlbumArtistRule").and_then(|v| v.trim().parse().ok()).unwrap_or(0).min(2),
         keep_timestamp: bool("Editor", "KeepTimestamp"),
         cover_resize: bool("Cover", "AutoResize").then(|| cover_options(ini.as_ref())),

@@ -125,7 +125,15 @@ mod tests {
     }
 }
 
+#[cfg(windows)]
 const TELEFONENS_PAPIRKURV: &str = "kan ikke lægges i telefonens papirkurv (kun musik, billeder og video); den er ikke slettet";
+
+/// No recycle bin here: nothing is deleted.
+#[cfg(not(windows))]
+pub fn recycle_files(files: &[PathBuf], errors: &mut Vec<String>) -> usize {
+    errors.extend(files.iter().map(|f| format!("{}: kunne ikke lægges i papirkurven", f.display())));
+    0
+}
 
 /// Puts each file in the recycle bin (phone files in the phone's trash), one call per file so a failure stays with its own file.
 /// Returns how many went; the others are in `errors` as "<name>: <text>".

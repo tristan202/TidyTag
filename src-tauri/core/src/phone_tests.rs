@@ -148,7 +148,7 @@ fn fileops_rules() {
 fn no_std_fs_on_phone_paths() {
     // PC-only modules: settings, decoding/analysis (refused on phones), the export/import files,
     // and the layer itself
-    const ALLOWED: [&str; 8] = ["fsl.rs", "settings.rs", "decode.rs", "musicanalysis.rs", "export.rs", "phone_tests.rs", "testserver.rs", "shell.rs"];
+    const ALLOWED: [&str; 9] = ["fsl.rs", "settings.rs", "decode.rs", "mediacodec.rs", "musicanalysis.rs", "export.rs", "phone_tests.rs", "testserver.rs", "shell.rs"];
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     // the app crate's commands too; shell.rs is PC-only (Explorer, Properties: guarded on phones)
     let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("src");

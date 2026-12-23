@@ -13,6 +13,7 @@ pub mod fileio;
 pub mod id3sync;
 pub mod loudness;
 pub mod model;
+pub mod mp3gain;
 pub mod musicanalysis;
 pub mod phone;
 pub mod playlist;

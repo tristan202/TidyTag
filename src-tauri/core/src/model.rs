@@ -80,6 +80,8 @@ pub struct AudioInfo {
     /// set before reading to keep picture data (the file list only needs has_cover)
     pub want_pictures: bool,
     pub pictures: Vec<Picture>,
+    /// MP3: own TXXX values to set (description, value) beside the fields; '' removes one
+    pub txxx: Vec<(String, String)>,
 }
 
 impl AudioInfo {

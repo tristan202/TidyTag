@@ -5,14 +5,14 @@ use crate::model::AudioInfo;
 use crate::text::*;
 use std::io::{Read, Seek};
 
-struct MpegHeader {
+pub(crate) struct MpegHeader {
     /// 1, 2 or 25 (= 2.5)
-    version: i32,
-    layer: i32,
+    pub(crate) version: i32,
+    pub(crate) layer: i32,
     bitrate: i32,
     sample_rate: i32,
-    mono: bool,
-    frame_len: i64,
+    pub(crate) mono: bool,
+    pub(crate) frame_len: i64,
     samples_per_frame: i32,
 }
 
@@ -29,7 +29,7 @@ const BITRATES_V2: [[i32; 16]; 3] = [
 const SAMPLE_RATES: [[i32; 3]; 3] = [[44100, 48000, 32000], [22050, 24000, 16000], [11025, 12000, 8000]];
 
 // from: ParseMpegHeader
-fn parse_mpeg_header(b: &[u8], p: usize) -> Option<MpegHeader> {
+pub(crate) fn parse_mpeg_header(b: &[u8], p: usize) -> Option<MpegHeader> {
     if p + 4 > b.len() || b[p] != 0xFF || b[p + 1] & 0xE0 != 0xE0 {
         return None;
     }

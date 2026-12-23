@@ -557,7 +557,7 @@ pub fn copy_file(src: &Path, dst: &Path) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn hidden_or_system(m: &std::fs::Metadata) -> bool {
+fn hidden_or_system(_name: &std::ffi::OsStr, m: &std::fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     const HIDDEN: u32 = 0x2;
     const SYSTEM: u32 = 0x4;
@@ -565,8 +565,8 @@ fn hidden_or_system(m: &std::fs::Metadata) -> bool {
 }
 
 #[cfg(not(windows))]
-fn hidden_or_system(_m: &std::fs::Metadata) -> bool {
-    false
+fn hidden_or_system(name: &std::ffi::OsStr, _m: &std::fs::Metadata) -> bool {
+    name.as_encoded_bytes().starts_with(b".")
 }
 
 /// Subfolders for the tree: locally without hidden and system folders (as 1.2's tree); on a
@@ -579,7 +579,7 @@ pub fn visible_dirs(p: &Path) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.metadata().map(|m| m.is_dir() && !hidden_or_system(&m)).unwrap_or(false))
+        .filter(|e| e.metadata().map(|m| m.is_dir() && !hidden_or_system(&e.file_name(), &m)).unwrap_or(false))
         .map(|e| e.path())
         .collect()
 }

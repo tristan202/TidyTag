@@ -58,6 +58,9 @@ fn units(s: &str) -> Vec<u16> {
 /// Text encoding byte: v2.4 -> UTF-8; v2.3 -> Latin-1 when possible, else UTF-16 with BOM.
 // from: ChooseEncoding
 fn choose_encoding(version: u8, texts: &[&str], opt: &WriteOptions) -> u8 {
+    if let Some(e) = opt.id3_encoding {
+        return e;
+    }
     if version == 4 {
         return 3;
     }
@@ -193,6 +196,20 @@ fn add_year_frames(dest: &mut Vec<u8>, version: u8, year: &str, opt: &WriteOptio
     }
 }
 
+/// An existing v2.3/v2.4 tag keeps its version; UTF-8 text only exists in v2.4.
+fn tag_version(old: u8, opt: &WriteOptions) -> u8 {
+    match (opt.id3_encoding, old) {
+        (Some(3), _) | (_, 4) => 4,
+        _ => 3,
+    }
+}
+
+/// The description of a TXXX frame.
+fn txxx_desc(fr: &Id3Frame) -> String {
+    let d = fr.data.as_deref().unwrap_or(&[]);
+    if d.len() < 2 { String::new() } else { decode_id3_text(d, 1, skip_terminated(d, 1, d[0]) - 1, d[0]) }
+}
+
 // from: BuildFrames
 fn build_frames(version: u8, old_version: u8, old: &[Id3Frame], info: &AudioInfo, opt: &WriteOptions) -> Vec<u8> {
     let mut d = Vec::new();
@@ -206,6 +223,17 @@ fn build_frames(version: u8, old_version: u8, old: &[Id3Frame], info: &AudioInfo
             write_frame(&mut d, version, &id, 0, fr.data.as_deref().unwrap_or(&[]));
         } else {
             if is_managed_frame(&fr.id, fr) {
+                continue;
+            }
+            if fr.id == "TXXX" && info.txxx.iter().any(|(d, _)| d.eq_ignore_ascii_case(&txxx_desc(fr))) {
+                continue;
+            }
+            if version != old_version {
+                // the flags mean something else in v2.4: the decoded body without them; a
+                // compressed or encrypted frame (no decoded body) cannot follow
+                if let Some(d2) = &fr.data {
+                    write_frame(&mut d, version, &fr.id, 0, d2);
+                }
                 continue;
             }
             write_frame(&mut d, version, &fr.id, fr.flags, &fr.raw);
@@ -261,6 +289,9 @@ fn build_frames(version: u8, old_version: u8, old: &[Id3Frame], info: &AudioInfo
     add_txxx_frame(&mut d, version, "REPLAYGAIN_TRACK_PEAK", f(F::RgTrackPeak), o);
     add_txxx_frame(&mut d, version, "REPLAYGAIN_ALBUM_GAIN", f(F::RgAlbumGain), o);
     add_txxx_frame(&mut d, version, "REPLAYGAIN_ALBUM_PEAK", f(F::RgAlbumPeak), o);
+    for (desc, value) in &info.txxx {
+        add_txxx_frame(&mut d, version, desc, value, o);
+    }
     add_lang_frame(&mut d, version, "USLT", f(F::Lyrics), o);
     for p in &info.pictures {
         add_picture_frame(&mut d, version, p, o);
@@ -285,7 +316,7 @@ pub fn build_id3_tag_bytes(old: Option<&[u8]>, info: &AudioInfo, padding: usize,
         Some(t) => (t.version, &t.frames[..]),
         None => (0, &[][..]),
     };
-    let version = if old_version == 3 || old_version == 4 { old_version } else { 3 };
+    let version = tag_version(old_version, opt);
     let body = build_frames(version, old_version, frames, info, opt);
     let mut out = tag_header(version, (body.len() + padding) as u32);
     out.extend(body);
@@ -367,7 +398,7 @@ pub fn write(path: &Path, info: &AudioInfo, opt: &WriteOptions) -> Result<(), St
         }
         None => (0, &[][..]),
     };
-    let version = if old_version == 3 || old_version == 4 { old_version } else { 3 };
+    let version = tag_version(old_version, opt);
     let body = build_frames(version, old_version, frames, info, opt);
 
     if old_tag_size > 0 && 10 + body.len() as u64 <= old_tag_size {
@@ -439,6 +470,21 @@ mod tests {
         let out = build_id3_tag_bytes(Some(&v24), &info(&[(F::Title, "æ")]), 0, &WriteOptions::default());
         assert_eq!(out[3], 4);
         assert_eq!(frames_of(&out)[0].raw, [3, 0xC3, 0xA6]); // UTF-8
+    }
+
+    #[test]
+    fn chosen_encoding_wins() {
+        let mut d = Vec::new();
+        write_frame(&mut d, 3, "PRIV", 0, b"owner\0data");
+        let mut old = tag_header(3, d.len() as u32);
+        old.extend(&d);
+        let i = info(&[(F::Title, "æ")]);
+        let with = |e| build_id3_tag_bytes(Some(&old), &i, 0, &WriteOptions { id3_encoding: Some(e), ..Default::default() });
+        let (u16_tag, u8_tag) = (with(1), with(3));
+        assert_eq!((u16_tag[3], u8_tag[3]), (3, 4));
+        assert_eq!(frames_of(&u16_tag)[1].raw, [1, 0xFF, 0xFE, 0xE6, 0]);
+        assert_eq!(frames_of(&u8_tag)[0].raw, b"owner\0data");
+        assert_eq!(frames_of(&u8_tag)[1].raw, [3, 0xC3, 0xA6]);
     }
 
     #[test]

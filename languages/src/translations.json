@@ -7022,5 +7022,741 @@
   "it": "Cerca aggiornamenti all'avvio di TidyTag",
   "sv": "Sök efter uppdateringar när TidyTag startar",
   "es": "Buscar actualizaciones al iniciar TidyTag"
+ },
+ "%d af %d": {
+  "en": "%d of %d",
+  "de": "%d von %d",
+  "fr": "%d sur %d",
+  "it": "%d di %d",
+  "sv": "%d av %d",
+  "es": "%d de %d"
+ },
+ "%d af %d filer har cover": {
+  "en": "%d of %d files have a cover",
+  "de": "%d von %d Dateien haben ein Cover",
+  "fr": "%d fichiers sur %d ont une pochette",
+  "it": "%d file su %d hanno una copertina",
+  "sv": "%d av %d filer har omslag",
+  "es": "%d de %d archivos tienen portada"
+ },
+ "%d af filerne er allerede ændret.": {
+  "en": "%d of the files are already changed.",
+  "de": "%d der Dateien sind bereits geändert.",
+  "fr": "%d des fichiers sont déjà modifiés.",
+  "it": "%d dei file sono già modificati.",
+  "sv": "%d av filerna är redan ändrade.",
+  "es": "%d de los archivos ya están modificados."
+ },
+ "%d filer": {
+  "en": "%d files",
+  "de": "%d Dateien",
+  "fr": "%d fichiers",
+  "it": "%d file",
+  "sv": "%d filer",
+  "es": "%d archivos"
+ },
+ "%d filer fik deres gamle navn igen": {
+  "en": "%d files got their old name back",
+  "de": "%d Dateien haben ihren alten Namen wieder",
+  "fr": "%d fichiers ont retrouvé leur ancien nom",
+  "it": "%d file hanno di nuovo il vecchio nome",
+  "sv": "%d filer fick tillbaka sitt gamla namn",
+  "es": "%d archivos recuperaron su nombre anterior"
+ },
+ "%d filer gemt": {
+  "en": "%d files saved",
+  "de": "%d Dateien gespeichert",
+  "fr": "%d fichiers enregistrés",
+  "it": "%d file salvati",
+  "sv": "%d filer sparade",
+  "es": "%d archivos guardados"
+ },
+ "%d filer omdøbes": {
+  "en": "%d files will be renamed",
+  "de": "%d Dateien werden umbenannt",
+  "fr": "%d fichiers à renommer",
+  "it": "%d file da rinominare",
+  "sv": "%d filer byter namn",
+  "es": "%d archivos por renombrar"
+ },
+ "%d filer omdøbt": {
+  "en": "%d files renamed",
+  "de": "%d Dateien umbenannt",
+  "fr": "%d fichiers renommés",
+  "it": "%d file rinominati",
+  "sv": "%d filer har bytt namn",
+  "es": "%d archivos renombrados"
+ },
+ "%d filer ændres": {
+  "en": "%d files will change",
+  "de": "%d Dateien werden geändert",
+  "fr": "%d fichiers à modifier",
+  "it": "%d file da modificare",
+  "sv": "%d filer ändras",
+  "es": "%d archivos por modificar"
+ },
+ "%d uændret": {
+  "en": "%d unchanged",
+  "de": "%d unverändert",
+  "fr": "%d inchangés",
+  "it": "%d invariati",
+  "sv": "%d oförändrade",
+  "es": "%d sin cambios"
+ },
+ "%d valgt": {
+  "en": "%d selected",
+  "de": "%d ausgewählt",
+  "fr": "%d sélectionnés",
+  "it": "%d selezionati",
+  "sv": "%d valda",
+  "es": "%d seleccionados"
+ },
+ "Afbrudt: %d filer gemt": {
+  "en": "Stopped: %d files saved",
+  "de": "Abgebrochen: %d Dateien gespeichert",
+  "fr": "Interrompu : %d fichiers enregistrés",
+  "it": "Interrotto: %d file salvati",
+  "sv": "Avbrutet: %d filer sparade",
+  "es": "Interrumpido: %d archivos guardados"
+ },
+ "Albummet kunne ikke måles": {
+  "en": "The album could not be measured",
+  "de": "Das Album konnte nicht gemessen werden",
+  "fr": "L'album n'a pas pu être mesuré",
+  "it": "Impossibile misurare l'album",
+  "sv": "Albumet kunde inte mätas",
+  "es": "No se pudo medir el álbum"
+ },
+ "Alle %d filer": {
+  "en": "All %d files",
+  "de": "Alle %d Dateien",
+  "fr": "Les %d fichiers",
+  "it": "Tutti i %d file",
+  "sv": "Alla %d filer",
+  "es": "Los %d archivos"
+ },
+ "Alle filerne har allerede den lydstyrke.": {
+  "en": "All the files already have that volume.",
+  "de": "Alle Dateien haben bereits diese Lautstärke.",
+  "fr": "Tous les fichiers ont déjà ce volume.",
+  "it": "Tutti i file hanno già quel volume.",
+  "sv": "Alla filerna har redan den ljudstyrkan.",
+  "es": "Todos los archivos ya tienen ese volumen."
+ },
+ "Automatisk": {
+  "en": "Automatic",
+  "de": "Automatisch",
+  "fr": "Automatique",
+  "it": "Automatico",
+  "sv": "Automatiskt",
+  "es": "Automático"
+ },
+ "Automatisk (anbefales)": {
+  "en": "Automatic (recommended)",
+  "de": "Automatisch (empfohlen)",
+  "fr": "Automatique (recommandé)",
+  "it": "Automatico (consigliato)",
+  "sv": "Automatiskt (rekommenderas)",
+  "es": "Automático (recomendado)"
+ },
+ "Billedet kunne ikke læses.": {
+  "en": "The picture could not be read.",
+  "de": "Das Bild konnte nicht gelesen werden.",
+  "fr": "L'image n'a pas pu être lue.",
+  "it": "Impossibile leggere l'immagine.",
+  "sv": "Bilden kunde inte läsas.",
+  "es": "No se pudo leer la imagen."
+ },
+ "Brug mappens cover": {
+  "en": "Use the folder's cover",
+  "de": "Cover des Ordners verwenden",
+  "fr": "Utiliser la pochette du dossier",
+  "it": "Usa la copertina della cartella",
+  "sv": "Använd mappens omslag",
+  "es": "Usar la portada de la carpeta"
+ },
+ "Der søges hos MusicBrainz.": {
+  "en": "The search uses MusicBrainz.",
+  "de": "Gesucht wird bei MusicBrainz.",
+  "fr": "La recherche utilise MusicBrainz.",
+  "it": "La ricerca usa MusicBrainz.",
+  "sv": "Sökningen görs hos MusicBrainz.",
+  "es": "La búsqueda se hace en MusicBrainz."
+ },
+ "Filerne er fra flere album. Et nyt cover lægges i dem alle.": {
+  "en": "The files are from several albums. A new cover goes into all of them.",
+  "de": "Die Dateien stammen aus mehreren Alben. Ein neues Cover kommt in alle.",
+  "fr": "Les fichiers viennent de plusieurs albums. Une nouvelle pochette sera mise dans tous.",
+  "it": "I file sono di più album. Una nuova copertina viene inserita in tutti.",
+  "sv": "Filerna kommer från flera album. Ett nytt omslag läggs i alla.",
+  "es": "Los archivos son de varios álbumes. Una portada nueva se pondrá en todos."
+ },
+ "Filerne omdøbes ud fra tags": {
+  "en": "The files are renamed from their tags",
+  "de": "Die Dateien werden nach ihren Tags umbenannt",
+  "fr": "Les fichiers sont renommés d'après leurs tags",
+  "it": "I file vengono rinominati in base ai tag",
+  "sv": "Filerna byter namn utifrån taggarna",
+  "es": "Los archivos se renombran según sus etiquetas"
+ },
+ "Filnavn fra tags": {
+  "en": "File name from tags",
+  "de": "Dateiname aus Tags",
+  "fr": "Nom de fichier depuis les tags",
+  "it": "Nome file dai tag",
+  "sv": "Filnamn från taggar",
+  "es": "Nombre de archivo desde etiquetas"
+ },
+ "Filnavnet deles op i felter": {
+  "en": "The file name is split into fields",
+  "de": "Der Dateiname wird in Felder aufgeteilt",
+  "fr": "Le nom de fichier est réparti dans les champs",
+  "it": "Il nome del file viene diviso in campi",
+  "sv": "Filnamnet delas upp i fält",
+  "es": "El nombre del archivo se reparte en campos"
+ },
+ "Fjern overflødige mellemrum": {
+  "en": "Remove extra spaces",
+  "de": "Überflüssige Leerzeichen entfernen",
+  "fr": "Supprimer les espaces superflus",
+  "it": "Rimuovi gli spazi superflui",
+  "sv": "Ta bort överflödiga mellanslag",
+  "es": "Quitar espacios sobrantes"
+ },
+ "Fjern usynlige tegn": {
+  "en": "Remove invisible characters",
+  "de": "Unsichtbare Zeichen entfernen",
+  "fr": "Supprimer les caractères invisibles",
+  "it": "Rimuovi i caratteri invisibili",
+  "sv": "Ta bort osynliga tecken",
+  "es": "Quitar caracteres invisibles"
+ },
+ "Fjern webadresser og reklame": {
+  "en": "Remove web addresses and advertising",
+  "de": "Webadressen und Werbung entfernen",
+  "fr": "Supprimer les adresses web et la publicité",
+  "it": "Rimuovi indirizzi web e pubblicità",
+  "sv": "Ta bort webbadresser och reklam",
+  "es": "Quitar direcciones web y publicidad"
+ },
+ "Forhåndsvisning": {
+  "en": "Preview",
+  "de": "Vorschau",
+  "fr": "Aperçu",
+  "it": "Anteprima",
+  "sv": "Förhandsvisning",
+  "es": "Vista previa"
+ },
+ "Fravælg": {
+  "en": "Select none",
+  "de": "Auswahl aufheben",
+  "fr": "Tout désélectionner",
+  "it": "Deseleziona",
+  "sv": "Avmarkera",
+  "es": "Quitar selección"
+ },
+ "Følg telefonen": {
+  "en": "Follow the phone",
+  "de": "Wie das Telefon",
+  "fr": "Comme le téléphone",
+  "it": "Come il telefono",
+  "sv": "Följ telefonen",
+  "es": "Como el teléfono"
+ },
+ "Gem som folder.jpg": {
+  "en": "Save as folder.jpg",
+  "de": "Als folder.jpg speichern",
+  "fr": "Enregistrer en folder.jpg",
+  "it": "Salva come folder.jpg",
+  "sv": "Spara som folder.jpg",
+  "es": "Guardar como folder.jpg"
+ },
+ "Gem tekst i MP3-filer som": {
+  "en": "Save text in MP3 files as",
+  "de": "Text in MP3-Dateien speichern als",
+  "fr": "Enregistrer le texte des MP3 en",
+  "it": "Salva il testo dei file MP3 come",
+  "sv": "Spara text i MP3-filer som",
+  "es": "Guardar el texto de los MP3 como"
+ },
+ "Gemmer": {
+  "en": "Saving",
+  "de": "Speichern",
+  "fr": "Enregistrement",
+  "it": "Salvataggio",
+  "sv": "Sparar",
+  "es": "Guardando"
+ },
+ "Gemte masker": {
+  "en": "Saved masks",
+  "de": "Gespeicherte Masken",
+  "fr": "Masques enregistrés",
+  "it": "Maschere salvate",
+  "sv": "Sparade masker",
+  "es": "Máscaras guardadas"
+ },
+ "Giv TidyTag adgang til dine filer": {
+  "en": "Give TidyTag access to your files",
+  "de": "TidyTag Zugriff auf deine Dateien geben",
+  "fr": "Donner à TidyTag l'accès à vos fichiers",
+  "it": "Dai a TidyTag l'accesso ai tuoi file",
+  "sv": "Ge TidyTag åtkomst till dina filer",
+  "es": "Da a TidyTag acceso a tus archivos"
+ },
+ "Giv adgang": {
+  "en": "Give access",
+  "de": "Zugriff geben",
+  "fr": "Donner l'accès",
+  "it": "Dai l'accesso",
+  "sv": "Ge åtkomst",
+  "es": "Dar acceso"
+ },
+ "Hele album (forskellene mellem sangene bevares)": {
+  "en": "Whole albums (keeps the differences between songs)",
+  "de": "Ganze Alben (Unterschiede zwischen den Titeln bleiben)",
+  "fr": "Albums entiers (garde les écarts entre les morceaux)",
+  "it": "Album interi (mantiene le differenze tra i brani)",
+  "sv": "Hela album (skillnaderna mellan låtarna behålls)",
+  "es": "Álbumes enteros (conserva las diferencias entre canciones)"
+ },
+ "Hent fra nettet": {
+  "en": "Get from the web",
+  "de": "Aus dem Web holen",
+  "fr": "Chercher sur le web",
+  "it": "Scarica dal web",
+  "sv": "Hämta från nätet",
+  "es": "Buscar en la web"
+ },
+ "Hent og installér": {
+  "en": "Download and install",
+  "de": "Herunterladen und installieren",
+  "fr": "Télécharger et installer",
+  "it": "Scarica e installa",
+  "sv": "Hämta och installera",
+  "es": "Descargar e instalar"
+ },
+ "Hent, vælg, skalér eller fjern": {
+  "en": "Fetch, choose, resize or remove",
+  "de": "Holen, wählen, skalieren oder entfernen",
+  "fr": "Chercher, choisir, redimensionner ou supprimer",
+  "it": "Scarica, scegli, ridimensiona o rimuovi",
+  "sv": "Hämta, välj, skala eller ta bort",
+  "es": "Buscar, elegir, redimensionar o quitar"
+ },
+ "Henter cover...": {
+  "en": "Fetching cover...",
+  "de": "Cover wird geholt...",
+  "fr": "Récupération de la pochette...",
+  "it": "Download della copertina...",
+  "sv": "Hämtar omslag...",
+  "es": "Descargando portada..."
+ },
+ "Hver sang for sig": {
+  "en": "Each song on its own",
+  "de": "Jeder Titel für sich",
+  "fr": "Chaque morceau séparément",
+  "it": "Ogni brano da solo",
+  "sv": "Varje låt för sig",
+  "es": "Cada canción por separado"
+ },
+ "Ingen musikfiler her.": {
+  "en": "No music files here.",
+  "de": "Hier sind keine Musikdateien.",
+  "fr": "Aucun fichier de musique ici.",
+  "it": "Nessun file musicale qui.",
+  "sv": "Inga musikfiler här.",
+  "es": "No hay archivos de música aquí."
+ },
+ "Intet at rette.": {
+  "en": "Nothing to fix.",
+  "de": "Nichts zu korrigieren.",
+  "fr": "Rien à corriger.",
+  "it": "Niente da correggere.",
+  "sv": "Inget att rätta.",
+  "es": "Nada que corregir."
+ },
+ "Intet cover": {
+  "en": "No cover",
+  "de": "Kein Cover",
+  "fr": "Pas de pochette",
+  "it": "Nessuna copertina",
+  "sv": "Inget omslag",
+  "es": "Sin portada"
+ },
+ "Intet er ændret.": {
+  "en": "Nothing has changed.",
+  "de": "Nichts wurde geändert.",
+  "fr": "Rien n'a changé.",
+  "it": "Nessuna modifica.",
+  "sv": "Inget har ändrats.",
+  "es": "No hay cambios."
+ },
+ "Intet fundet": {
+  "en": "Nothing found",
+  "de": "Nichts gefunden",
+  "fr": "Rien trouvé",
+  "it": "Nessun risultato",
+  "sv": "Inget hittades",
+  "es": "No se encontró nada"
+ },
+ "Kun de felter, du ændrer, gemmes i alle filerne.": {
+  "en": "Only the fields you change are saved in all the files.",
+  "de": "Nur die Felder, die du änderst, werden in allen Dateien gespeichert.",
+  "fr": "Seuls les champs que vous modifiez sont enregistrés dans tous les fichiers.",
+  "it": "Solo i campi che modifichi vengono salvati in tutti i file.",
+  "sv": "Bara de fält du ändrar sparas i alla filerna.",
+  "es": "Solo los campos que cambies se guardan en todos los archivos."
+ },
+ "Kun tekst, der ser forkert ud, rettes.": {
+  "en": "Only text that looks wrong is fixed.",
+  "de": "Nur Text, der falsch aussieht, wird korrigiert.",
+  "fr": "Seul le texte qui semble erroné est corrigé.",
+  "it": "Viene corretto solo il testo che sembra sbagliato.",
+  "sv": "Bara text som ser fel ut rättas.",
+  "es": "Solo se corrige el texto que parece incorrecto."
+ },
+ "Lydstyrken ændres i selve MP3-filen i trin på 1,5 dB, uden at lyden kodes om. Det kan fortrydes. Andre filtyper får ReplayGain-tags i stedet.": {
+  "en": "The volume is changed in the MP3 file itself in steps of 1.5 dB, without re-encoding the sound. It can be undone. Other file types get ReplayGain tags instead.",
+  "de": "Die Lautstärke wird in der MP3-Datei selbst in Schritten von 1,5 dB geändert, ohne den Ton neu zu kodieren. Das lässt sich rückgängig machen. Andere Dateitypen erhalten stattdessen ReplayGain-Tags.",
+  "fr": "Le volume est modifié dans le fichier MP3 lui-même par pas de 1,5 dB, sans réencoder le son. C'est réversible. Les autres types de fichiers reçoivent des tags ReplayGain.",
+  "it": "Il volume viene modificato nel file MP3 stesso a passi di 1,5 dB, senza ricodificare l'audio. Si può annullare. Gli altri tipi di file ricevono invece i tag ReplayGain.",
+  "sv": "Ljudstyrkan ändras i själva MP3-filen i steg om 1,5 dB, utan att ljudet kodas om. Det går att ångra. Andra filtyper får ReplayGain-taggar i stället.",
+  "es": "El volumen se cambia en el propio archivo MP3 en pasos de 1,5 dB, sin recodificar el sonido. Se puede deshacer. Los demás tipos de archivo reciben etiquetas ReplayGain."
+ },
+ "Lyst": {
+  "en": "Light",
+  "de": "Hell",
+  "fr": "Clair",
+  "it": "Chiaro",
+  "sv": "Ljust",
+  "es": "Claro"
+ },
+ "MP3Gain": {
+  "en": "MP3Gain",
+  "de": "MP3Gain",
+  "fr": "MP3Gain",
+  "it": "MP3Gain",
+  "sv": "MP3Gain",
+  "es": "MP3Gain"
+ },
+ "Maske": {
+  "en": "Mask",
+  "de": "Maske",
+  "fr": "Masque",
+  "it": "Maschera",
+  "sv": "Mask",
+  "es": "Máscara"
+ },
+ "Med undermapper": {
+  "en": "With subfolders",
+  "de": "Mit Unterordnern",
+  "fr": "Avec les sous-dossiers",
+  "it": "Con sottocartelle",
+  "sv": "Med undermappar",
+  "es": "Con subcarpetas"
+ },
+ "Mellemrum, usynlige tegn og webadresser": {
+  "en": "Spaces, invisible characters and web addresses",
+  "de": "Leerzeichen, unsichtbare Zeichen und Webadressen",
+  "fr": "Espaces, caractères invisibles et adresses web",
+  "it": "Spazi, caratteri invisibili e indirizzi web",
+  "sv": "Mellanslag, osynliga tecken och webbadresser",
+  "es": "Espacios, caracteres invisibles y direcciones web"
+ },
+ "Mål lydstyrke": {
+  "en": "Measure volume",
+  "de": "Lautstärke messen",
+  "fr": "Mesurer le volume",
+  "it": "Misura il volume",
+  "sv": "Mät ljudstyrka",
+  "es": "Medir volumen"
+ },
+ "Måler lydstyrke": {
+  "en": "Measuring volume",
+  "de": "Lautstärke wird gemessen",
+  "fr": "Mesure du volume",
+  "it": "Misurazione del volume",
+  "sv": "Mäter ljudstyrka",
+  "es": "Midiendo volumen"
+ },
+ "Mørkt": {
+  "en": "Dark",
+  "de": "Dunkel",
+  "fr": "Sombre",
+  "it": "Scuro",
+  "sv": "Mörkt",
+  "es": "Oscuro"
+ },
+ "Nogle bogstaver er gået tabt og vises som �. De kan ikke genskabes; ret dem i hånden eller med Tags fra filnavn.": {
+  "en": "Some letters are lost and shown as �. They cannot be restored; fix them by hand or with Tags from file name.",
+  "de": "Einige Buchstaben sind verloren und erscheinen als �. Sie lassen sich nicht wiederherstellen; korrigiere sie von Hand oder mit Tags aus Dateiname.",
+  "fr": "Certaines lettres sont perdues et s'affichent �. Elles ne peuvent pas être restaurées ; corrigez-les à la main ou avec les tags depuis le nom de fichier.",
+  "it": "Alcune lettere sono andate perse e appaiono come �. Non si possono ripristinare; correggile a mano o con i tag dal nome del file.",
+  "sv": "Några bokstäver har gått förlorade och visas som �. De kan inte återskapas; rätta dem för hand eller med taggar från filnamn.",
+  "es": "Algunas letras se han perdido y se muestran como �. No se pueden recuperar; corrígelas a mano o con las etiquetas desde el nombre de archivo."
+ },
+ "Når æ, ø og å vises som mærkelige tegn": {
+  "en": "When letters such as é or ø show as strange characters",
+  "de": "Wenn Buchstaben wie ä oder ø als seltsame Zeichen erscheinen",
+  "fr": "Quand des lettres comme é ou ç s'affichent bizarrement",
+  "it": "Quando lettere come è o ò appaiono come caratteri strani",
+  "sv": "När å, ä och ö visas som konstiga tecken",
+  "es": "Cuando letras como é o ñ aparecen como caracteres extraños"
+ },
+ "Overskriv": {
+  "en": "Overwrite",
+  "de": "Überschreiben",
+  "fr": "Remplacer",
+  "it": "Sovrascrivi",
+  "sv": "Skriv över",
+  "es": "Sobrescribir"
+ },
+ "Rediger %d filer": {
+  "en": "Edit %d files",
+  "de": "%d Dateien bearbeiten",
+  "fr": "Modifier %d fichiers",
+  "it": "Modifica %d file",
+  "sv": "Redigera %d filer",
+  "es": "Editar %d archivos"
+ },
+ "Rediger tags": {
+  "en": "Edit tags",
+  "de": "Tags bearbeiten",
+  "fr": "Modifier les tags",
+  "it": "Modifica i tag",
+  "sv": "Redigera taggar",
+  "es": "Editar etiquetas"
+ },
+ "Rens tags": {
+  "en": "Clean tags",
+  "de": "Tags bereinigen",
+  "fr": "Nettoyer les tags",
+  "it": "Pulisci i tag",
+  "sv": "Rensa taggar",
+  "es": "Limpiar etiquetas"
+ },
+ "Ret også filnavne": {
+  "en": "Fix file names too",
+  "de": "Auch Dateinamen korrigieren",
+  "fr": "Corriger aussi les noms de fichiers",
+  "it": "Correggi anche i nomi dei file",
+  "sv": "Rätta även filnamn",
+  "es": "Corregir también los nombres de archivo"
+ },
+ "Ret tegnsæt": {
+  "en": "Fix characters",
+  "de": "Zeichensatz korrigieren",
+  "fr": "Corriger les caractères",
+  "it": "Correggi i caratteri",
+  "sv": "Rätta teckenkodning",
+  "es": "Corregir caracteres"
+ },
+ "Samme lydstyrke uden tab af kvalitet": {
+  "en": "The same volume with no loss of quality",
+  "de": "Gleiche Lautstärke ohne Qualitätsverlust",
+  "fr": "Le même volume sans perte de qualité",
+  "it": "Stesso volume senza perdita di qualità",
+  "sv": "Samma ljudstyrka utan kvalitetsförlust",
+  "es": "El mismo volumen sin pérdida de calidad"
+ },
+ "Skalér cover i filerne": {
+  "en": "Resize covers in the files",
+  "de": "Cover in den Dateien skalieren",
+  "fr": "Redimensionner les pochettes des fichiers",
+  "it": "Ridimensiona le copertine nei file",
+  "sv": "Skala omslag i filerna",
+  "es": "Redimensionar portadas en los archivos"
+ },
+ "Skriv teksten igen i alle filerne (når en anden afspiller viser den forkert)": {
+  "en": "Write the text again in all the files (when another player shows it wrong)",
+  "de": "Den Text in allen Dateien neu schreiben (wenn ihn ein anderer Player falsch anzeigt)",
+  "fr": "Réécrire le texte dans tous les fichiers (si un autre lecteur l'affiche mal)",
+  "it": "Riscrivi il testo in tutti i file (se un altro lettore lo mostra male)",
+  "sv": "Skriv texten igen i alla filerna (när en annan spelare visar den fel)",
+  "es": "Volver a escribir el texto en todos los archivos (si otro reproductor lo muestra mal)"
+ },
+ "Som filen har nu": {
+  "en": "As the file has now",
+  "de": "Wie bisher in der Datei",
+  "fr": "Comme dans le fichier actuel",
+  "it": "Come nel file attuale",
+  "sv": "Som filen har nu",
+  "es": "Como está en el archivo"
+ },
+ "Søg efter opdateringer": {
+  "en": "Check for updates",
+  "de": "Nach Updates suchen",
+  "fr": "Rechercher des mises à jour",
+  "it": "Cerca aggiornamenti",
+  "sv": "Sök efter uppdateringar",
+  "es": "Buscar actualizaciones"
+ },
+ "Søger": {
+  "en": "Searching",
+  "de": "Suche",
+  "fr": "Recherche",
+  "it": "Ricerca",
+  "sv": "Söker",
+  "es": "Buscando"
+ },
+ "TidyTag %s er klar.": {
+  "en": "TidyTag %s is ready.",
+  "de": "TidyTag %s ist verfügbar.",
+  "fr": "TidyTag %s est disponible.",
+  "it": "TidyTag %s è disponibile.",
+  "sv": "TidyTag %s finns nu.",
+  "es": "TidyTag %s está disponible."
+ },
+ "TidyTag skal kunne læse og ændre musikfilerne på telefonen. Slå adgangen til på den næste side, og gå så tilbage hertil.": {
+  "en": "TidyTag needs to read and change the music files on the phone. Turn the access on on the next page, then come back here.",
+  "de": "TidyTag muss die Musikdateien auf dem Telefon lesen und ändern können. Schalte den Zugriff auf der nächsten Seite ein und komm dann hierher zurück.",
+  "fr": "TidyTag doit pouvoir lire et modifier les fichiers de musique du téléphone. Activez l'accès sur la page suivante, puis revenez ici.",
+  "it": "TidyTag deve poter leggere e modificare i file musicali sul telefono. Attiva l'accesso nella pagina successiva, poi torna qui.",
+  "sv": "TidyTag behöver kunna läsa och ändra musikfilerna på telefonen. Slå på åtkomsten på nästa sida och gå sedan tillbaka hit.",
+  "es": "TidyTag necesita leer y modificar los archivos de música del teléfono. Activa el acceso en la página siguiente y vuelve aquí."
+ },
+ "Tilbage": {
+  "en": "Back",
+  "de": "Zurück",
+  "fr": "Retour",
+  "it": "Indietro",
+  "sv": "Tillbaka",
+  "es": "Atrás"
+ },
+ "Tilbage til den oprindelige lydstyrke": {
+  "en": "Back to the original volume",
+  "de": "Zurück zur ursprünglichen Lautstärke",
+  "fr": "Revenir au volume d'origine",
+  "it": "Torna al volume originale",
+  "sv": "Tillbaka till den ursprungliga ljudstyrkan",
+  "es": "Volver al volumen original"
+ },
+ "Tilpas": {
+  "en": "Adjust",
+  "de": "Anpassen",
+  "fr": "Ajuster",
+  "it": "Regola",
+  "sv": "Anpassa",
+  "es": "Ajustar"
+ },
+ "Titel, kunstner, album og de andre felter": {
+  "en": "Title, artist, album and the other fields",
+  "de": "Titel, Interpret, Album und die anderen Felder",
+  "fr": "Titre, artiste, album et les autres champs",
+  "it": "Titolo, artista, album e gli altri campi",
+  "sv": "Titel, artist, album och de andra fälten",
+  "es": "Título, artista, álbum y los demás campos"
+ },
+ "Tryk på den linje, hvor teksten ser rigtig ud.": {
+  "en": "Tap the line where the text looks right.",
+  "de": "Tippe auf die Zeile, in der der Text richtig aussieht.",
+  "fr": "Touchez la ligne où le texte est correct.",
+  "it": "Tocca la riga in cui il testo è corretto.",
+  "sv": "Tryck på raden där texten ser rätt ut.",
+  "es": "Toca la línea en la que el texto se ve bien."
+ },
+ "Udseende": {
+  "en": "Appearance",
+  "de": "Aussehen",
+  "fr": "Apparence",
+  "it": "Aspetto",
+  "sv": "Utseende",
+  "es": "Apariencia"
+ },
+ "Undgå forvrængning (hæv ikke for meget)": {
+  "en": "Avoid distortion (do not raise too much)",
+  "de": "Verzerrung vermeiden (nicht zu stark anheben)",
+  "fr": "Éviter la distorsion (ne pas trop augmenter)",
+  "it": "Evita la distorsione (non alzare troppo)",
+  "sv": "Undvik distorsion (höj inte för mycket)",
+  "es": "Evitar distorsión (no subir demasiado)"
+ },
+ "Vælg alle": {
+  "en": "Select all",
+  "de": "Alle auswählen",
+  "fr": "Tout sélectionner",
+  "it": "Seleziona tutto",
+  "sv": "Markera alla",
+  "es": "Seleccionar todo"
+ },
+ "Vælg billede": {
+  "en": "Choose picture",
+  "de": "Bild wählen",
+  "fr": "Choisir une image",
+  "it": "Scegli immagine",
+  "sv": "Välj bild",
+  "es": "Elegir imagen"
+ },
+ "Vælg selv tegnsæt": {
+  "en": "Choose the character set yourself",
+  "de": "Zeichensatz selbst wählen",
+  "fr": "Choisir soi-même le jeu de caractères",
+  "it": "Scegli tu il set di caratteri",
+  "sv": "Välj teckenkodning själv",
+  "es": "Elegir el juego de caracteres"
+ },
+ "læst som %s": {
+  "en": "read as %s",
+  "de": "gelesen als %s",
+  "fr": "lu comme %s",
+  "it": "letto come %s",
+  "sv": "läst som %s",
+  "es": "leído como %s"
+ },
+ "Ændr lydstyrke": {
+  "en": "Change volume",
+  "de": "Lautstärke ändern",
+  "fr": "Modifier le volume",
+  "it": "Cambia volume",
+  "sv": "Ändra ljudstyrka",
+  "es": "Cambiar volumen"
+ },
+ "Ændrer lydstyrke": {
+  "en": "Changing volume",
+  "de": "Lautstärke wird geändert",
+  "fr": "Modification du volume",
+  "it": "Modifica del volume",
+  "sv": "Ändrar ljudstyrka",
+  "es": "Cambiando volumen"
+ },
+ "Ønsket lydstyrke (dB, normalt 89)": {
+  "en": "Wanted volume (dB, normally 89)",
+  "de": "Gewünschte Lautstärke (dB, normal 89)",
+  "fr": "Volume souhaité (dB, normalement 89)",
+  "it": "Volume desiderato (dB, di norma 89)",
+  "sv": "Önskad ljudstyrka (dB, normalt 89)",
+  "es": "Volumen deseado (dB, normalmente 89)"
+ },
+ "… og %d mere": {
+  "en": "… and %d more",
+  "de": "… und %d weitere",
+  "fr": "… et %d de plus",
+  "it": "… e altri %d",
+  "sv": "… och %d till",
+  "es": "… y %d más"
+ },
+ "ingen MP3-lyd fundet i filen": {
+  "en": "no MP3 sound found in the file",
+  "de": "kein MP3-Ton in der Datei gefunden",
+  "fr": "aucun son MP3 trouvé dans le fichier",
+  "it": "nessun audio MP3 trovato nel file",
+  "sv": "inget MP3-ljud hittades i filen",
+  "es": "no se encontró sonido MP3 en el archivo"
+ },
+ "lydstyrken kan ikke ændres så meget i denne fil": {
+  "en": "the volume cannot be changed that much in this file",
+  "de": "die Lautstärke lässt sich in dieser Datei nicht so stark ändern",
+  "fr": "le volume ne peut pas être autant modifié dans ce fichier",
+  "it": "il volume non può essere cambiato così tanto in questo file",
+  "sv": "ljudstyrkan kan inte ändras så mycket i den här filen",
+  "es": "el volumen no se puede cambiar tanto en este archivo"
+ },
+ "filen kan ikke afkodes af telefonen (fejl %s)": {
+  "en": "the phone cannot decode the file (error %s)",
+  "de": "das Telefon kann die Datei nicht dekodieren (Fehler %s)",
+  "fr": "le téléphone ne peut pas décoder le fichier (erreur %s)",
+  "it": "il telefono non può decodificare il file (errore %s)",
+  "sv": "telefonen kan inte avkoda filen (fel %s)",
+  "es": "el teléfono no puede decodificar el archivo (error %s)"
  }
 }

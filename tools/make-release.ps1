@@ -1,9 +1,9 @@
 # Builds a TidyTag release in release\: the NSIS installer (tauri build), a portable zip and the
-# Pocket Server APK (the phone app, formerly TidyTag Companion).
+# Pocket Server APK (the phone app, formerly TidyTag Companion) and the TidyTag for Android APK.
 # The version comes from package.json; src-tauri\Cargo.toml must match.
 #   powershell -ExecutionPolicy Bypass -File tools\make-release.ps1 [-NoApk]
 param(
-  [switch]$NoApk  # skip the Android app (test builds)
+  [switch]$NoApk  # skip the Android apps (test builds)
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -98,6 +98,9 @@ if (-not $NoApk) {
     $old = "$out\TidyTag-Companion-$version.apk"
     Copy-Item $apk $old -Force
     $files += $old
+    Write-Host '== TidyTag for Android'
+    & "$root\tools\build-android.ps1"
+    $files += "$out\TidyTag-Android-$version.apk"
   } else {
     Write-Warning "No $props - the APK is signed with this PC's debug key (fine for testing, not for publishing)"
     & "$root\companion\gradlew.bat" -p "$root\companion" :app:assembleDebug -q --no-watch-fs "-PappVersion=$version"
