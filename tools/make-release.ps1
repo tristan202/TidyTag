@@ -93,11 +93,6 @@ if (-not $NoApk) {
       "-PtidytagKeyAlias=$($p.keyAlias)" "-PtidytagKeyPassword=$($p.keyPassword)"
     if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
     Copy-Item "$root\companion\app\build\outputs\apk\release\app-release.apk" $apk -Force
-    # shortcut: apps 2.1.4 and older only look for the old name, so the same APK goes up under it too;
-    # drop this once those have updated (a few releases after the rename)
-    $old = "$out\TidyTag-Companion-$version.apk"
-    Copy-Item $apk $old -Force
-    $files += $old
     Write-Host '== TidyTag for Android'
     & "$root\tools\build-android.ps1"
     $files += "$out\TidyTag-Android-$version.apk"

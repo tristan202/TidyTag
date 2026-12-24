@@ -1,4 +1,4 @@
-# Creates the signing key for TidyTag Companion releases. Run it yourself, once:
+# Creates the signing key for the Android apps. Run it yourself, once:
 #   powershell -ExecutionPolicy Bypass -File tools\make-key.ps1
 # It asks for a password and writes %USERPROFILE%\.tidytag\release.jks and release.properties
 # (outside the repository), which tools\make-release.ps1 then uses. Back both up: without this
@@ -57,4 +57,4 @@ Write-Host ''
 Write-Host "Key created: $jks"
 Write-Host "Settings:    $props"
 Write-Host 'Back up both files (and the password) somewhere safe, e.g. a USB stick or a password manager.'
-Write-Host 'tools\make-release.ps1 now signs TidyTag-Companion-<version>.apk with this key.'
+Write-Host 'tools\make-release.ps1 now signs the Android apps with this key.'

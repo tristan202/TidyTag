@@ -267,8 +267,7 @@ fr, it, sv); `res\xml\locales_config.xml` lists them for Android's per-app langu
 1. Set the new version in `package.json` and `src-tauri\Cargo.toml` (they must match).
 2. Run `powershell -ExecutionPolicy Bypass -File tools\make-release.ps1`. It builds the release, the
    installer (`TidyTag-<version>-setup.exe`), a portable zip and the signed phone app
-   (`PocketServer-<version>.apk`, plus the same file as `TidyTag-Companion-<version>.apk` for apps
-   2.1.4 and older, which look for that name), TidyTag for Android (`TidyTag-Android-<version>.apk`), and prints their SHA-256 checksums. The files end up in
+   (`PocketServer-<version>.apk`), TidyTag for Android (`TidyTag-Android-<version>.apk`), and prints their SHA-256 checksums. The files end up in
    `release\`. `-NoApk` skips the Android apps.
    - The APK is signed with the key in `%USERPROFILE%\.tidytag` (`release.jks` and
      `release.properties`, never in the repository). Create it once with
