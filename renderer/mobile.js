@@ -767,13 +767,13 @@
     let names = true;
     let again = false;
     fixPage(t('Ret tegnsæt'), list, (refresh) => {
-      const variants = F.variants(texts);
+      const variants = F.variants(texts).slice(0, 12);
       const box = h('div');
       const pick = (key, name, sample) => h('button.pick' + (how === key ? '.on' : ''), { 'aria-pressed': String(how === key), onclick: () => { how = key; drawPicks(); refresh(); } },
         h('b', null, name), sample.map((s) => h('span', { style: 'display:block' }, s)));
       const drawPicks = () => box.replaceChildren(pick('auto', t('Automatisk (anbefales)'), [t('Kun tekst, der ser forkert ud, rettes.')]),
         variants.length ? h('details', { open: how !== 'auto' }, h('summary', null, t('Vælg selv tegnsæt')), h('p.muted', null, t('Tryk på den linje, hvor teksten ser rigtig ud.')),
-          variants.map((v) => pick(v.key, v.from === v.name ? v.name : `${v.name}  (${t('læst som %s', v.from)})`, v.sample))) : '');
+          variants.map((v) => pick(v.key, v.from === v.name ? v.name : `${v.name}  (${t('læst som %s', v.from)})`, v.sample.length ? v.sample : [t('Ændrer ikke noget i disse filer.')]))) : '');
       drawPicks();
       return [texts.some(F.isLost) && h('p.warn', null, t('Nogle bogstaver er gået tabt og vises som \uFFFD. De kan ikke genskabes; ret dem i hånden eller med Tags fra filnavn.')),
         box, option(names, t('Ret også filnavne'), (v) => { names = v; refresh(); }),

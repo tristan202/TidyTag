@@ -9,17 +9,20 @@
 
   // ---------- character sets ----------
 
-  // DOS (CP850) 0x80..0xFF: browsers have no decoder for it
-  const CP850 = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00AD±‗¾¶§÷¸°¨·¹³²■\u00A0';
+  // DOS 0x80..0xFF: browsers have no decoders for these
+  const DOS = {
+    cp850: 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00AD±‗¾¶§÷¸°¨·¹³²■\u00A0',
+    cp437: 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0',
+  };
   const NAMES = {
-    'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252 (Latin-1)', cp850: 'DOS (CP850)', macintosh: 'Mac Roman',
-    'windows-1250': 'Windows-1250', 'windows-1251': 'Windows-1251', 'windows-1253': 'Windows-1253',
+    'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252 (Latin-1)', cp850: 'DOS (CP850)', cp437: 'DOS (CP437)', macintosh: 'Mac Roman',
+    'windows-1250': 'Windows-1250', 'windows-1251': 'Windows-1251', 'windows-1253': 'Windows-1253', 'windows-1257': 'Windows-1257', 'iso-8859-2': 'ISO-8859-2', 'iso-8859-15': 'ISO-8859-15',
     'koi8-r': 'KOI8-R', shift_jis: 'Shift-JIS', gbk: 'GBK', big5: 'Big5', 'euc-kr': 'EUC-KR',
   };
 
   /** Bytes -> text; null when they are not valid in that character set. */
   function decode(bytes, enc) {
-    if (enc === 'cp850') return Array.from(bytes, (b) => (b < 128 ? String.fromCharCode(b) : CP850[b - 128])).join('');
+    if (DOS[enc]) return Array.from(bytes, (b) => (b < 128 ? String.fromCharCode(b) : DOS[enc][b - 128])).join('');
     try {
       return new TextDecoder(enc, { fatal: true, ignoreBOM: true }).decode(Uint8Array.from(bytes));
     } catch { return null; }
@@ -35,14 +38,35 @@
       if (c) m.set(c, b);
     }
     // Latin-1 text keeps 0x80..0x9F as control characters
-    if (enc === 'windows-1252') for (let b = 128; b < 160; b++) m.set(String.fromCharCode(b), b);
+    if (!DOS[enc] && enc !== 'macintosh') for (let b = 128; b < 160; b++) if (!m.has(String.fromCharCode(b))) m.set(String.fromCharCode(b), b);
     return (maps[enc] = m);
+  }
+
+  /** The UTF-8 letters among the characters of `run`; what is not part of one stays as it is. */
+  function utf8Run(run, map) {
+    const cs = Array.from(run);
+    let out = '';
+    for (let i = 0; i < cs.length;) {
+      const lead = map.get(cs[i]);
+      // the first half may have been made lower case since: Ã¥ -> ã¥
+      const tries = [[lead, lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2], [map.get(cs[i].toUpperCase()), 2]];
+      let hit = null;
+      for (const [b, n] of tries) {
+        const bytes = [b, ...cs.slice(i + 1, i + n).map((c) => map.get(c))];
+        const r = b >= 0xC2 && bytes.length === n && !bytes.includes(undefined) ? decode(bytes, 'utf-8') : null;
+        if (r !== null) { hit = [r, n]; break; }
+      }
+      out += hit ? hit[0] : cs[i];
+      i += hit ? hit[1] : 1;
+    }
+    return out;
   }
 
   /** `text` was read as `from` but is really `to`. Each run of special characters is converted on
       its own; one that does not fit is left as it is. */
   function convert(text, from, to) {
     const map = byteMap(from);
+    if (to === 'utf-8') return text.replace(/[^\x00-\x7F]+/g, (run) => utf8Run(run, map));
     // the bytes of a two-byte character set can also be plain ASCII letters
     const wide = ['shift_jis', 'gbk', 'big5', 'euc-kr'].includes(to);
     return text.replace(wide ? /[^]+/ : /[^\x00-\x7F]+/g, (run) => {
@@ -57,15 +81,18 @@
     });
   }
 
-  /** The repairs offered, the most likely first. */
-  const REPAIRS = [
-    ['windows-1252', 'utf-8'], ['cp850', 'utf-8'], ['macintosh', 'utf-8'],
+  const ONE_BYTE = ['windows-1252', 'cp850', 'cp437', 'macintosh', 'windows-1250', 'iso-8859-2', 'windows-1251', 'windows-1253', 'windows-1257', 'iso-8859-15'];
+  const pairs = (froms, tos) => froms.flatMap((f) => tos.map((t) => [f, t]));
+  /** Repairs made without asking, the most likely first. Bytes that form UTF-8 are a strong sign. */
+  const AUTO_UTF8 = pairs(ONE_BYTE, ['utf-8']);
+  const AUTO = [
     ['windows-1252', 'windows-1252'], // control characters that were quotes and dashes
-    ['windows-1252', 'cp850'], ['cp850', 'windows-1252'],
-    ['windows-1252', 'macintosh'], ['macintosh', 'windows-1252'], ['windows-1251', 'windows-1252'],
-    ['windows-1252', 'windows-1250'], ['windows-1252', 'windows-1251'], ['windows-1252', 'windows-1253'], ['windows-1252', 'koi8-r'],
-    ['windows-1252', 'shift_jis'], ['windows-1252', 'gbk'], ['windows-1252', 'big5'], ['windows-1252', 'euc-kr'],
+    ['windows-1252', 'cp850'], ['cp850', 'windows-1252'], ['cp437', 'windows-1252'],
+    ['windows-1252', 'macintosh'], ['macintosh', 'windows-1252'], ['windows-1251', 'windows-1252'], ['windows-1253', 'windows-1252'],
   ];
+  /** Everything the picker tries. */
+  const REPAIRS = [...AUTO_UTF8, ...AUTO, ...pairs(ONE_BYTE, ['windows-1252', 'cp850', 'cp437', 'macintosh']),
+    ...pairs(['windows-1252'], ['windows-1250', 'windows-1251', 'windows-1253', 'windows-1257', 'koi8-r', 'shift_jis', 'gbk', 'big5', 'euc-kr'])];
 
   const isLetter = (c) => /\p{L}/u.test(c);
   /** How plausible the special characters look: right letters count up, symbols inside words down. */
@@ -105,31 +132,37 @@
         }
         return best;
       };
-      // bytes that happen to be valid UTF-8 are a strong sign in themselves
-      let best = pick(REPAIRS.slice(0, 3), 0);
-      if (best === cur) best = pick(REPAIRS.slice(3, 9), 2);
+      let best = pick(AUTO_UTF8, 0);
+      if (best === cur) best = pick(AUTO, 2);
       if (best === cur) break;
       cur = best;
     }
     return cur;
   }
 
-  /** What the picker shows for some texts: [{ key, name, from, sample }], without doubles. */
+  /** What the picker shows for some texts: [{ key, name, from, sample }], the most plausible first
+      and without doubles. UTF-8 is always there, with no samples when it changes nothing. */
   function variants(texts) {
-    const odd = texts.filter((s) => /[^\x00-\x7F]/.test(s));
-    // the texts that look worst first
-    const sample = [...new Set(odd)].sort((a, b) => score(a) - score(b)).slice(0, 3);
-    if (!sample.length) return [];
-    const seen = new Set([sample.join('\n')]);
+    // the texts that look worst first; what holds lost letters last
+    const odd = [...new Set(texts.filter((s) => /[^\x00-\x7F]/.test(s)))].map((s) => [s, score(s) + (isLost(s) ? 1000 : 0)])
+      .sort((a, b) => a[1] - b[1]).slice(0, 100).map((x) => x[0]);
+    if (!odd.length) return [];
+    // equally plausible: the letters most used in the languages of the app
+    const rank = (s) => (score(s) + (s.match(/[æøåäöüéèàñçß]/gi) || []).length) / (s.match(/[^\x00-\x7F]/g) || [0]).length;
+    const seen = new Set();
     const out = [];
     for (const [from, to] of REPAIRS) {
-      const r = sample.map((s) => convert(s, from, to));
-      const key = r.join('\n');
-      if (seen.has(key) || /[\x80-\x9F]/.test(key)) continue;
+      const all = odd.map((s) => convert(s, from, to));
+      const sample = all.filter((r, i) => r !== odd[i]);
+      const key = all.join('\n');
+      if (!sample.length || seen.has(key)) continue;
       seen.add(key);
-      out.push({ key: from + '>' + to, name: NAMES[to], from: NAMES[from], sample: r });
+      out.push({ key: from + '>' + to, name: NAMES[to], from: NAMES[from], sample: sample.slice(0, 3), rank: Math.max(...sample.map(rank)), sum: all.reduce((n, r) => n + rank(r), 0) });
     }
-    return out;
+    out.sort((a, b) => (b.name === 'UTF-8') - (a.name === 'UTF-8') || b.rank - a.rank || b.sum - a.sum);
+    if (out[0]?.name !== 'UTF-8') out.unshift({ key: 'windows-1252>utf-8', name: 'UTF-8', from: NAMES['windows-1252'], sample: [] });
+    // one or two UTF-8 readings are enough at the top
+    return out.filter((v, i) => v.name !== 'UTF-8' || i < 2);
   }
 
   /** `how`: 'auto' or a variant's key */
@@ -155,10 +188,11 @@
     return r === s ? s : r.replace(/ {2,}/g, ' ').replace(/^[\s_|~-]+|[\s_|~-]+$/g, '');
   }
 
-  const removeInvisible = (s) => s.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+  const removeInvisible = (s) => s.replace(/(?<!Ã)\u00A0|[\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
     // joiners stay between letters of scripts that need them
-    .replace(/[\u200B\u2060\uFEFF\u00AD\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, '');
+    .replace(/[\u200B\u2060\uFEFF\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+    // U+0080..009F, and these two after Ã, are halves of letters that Ret tegnsæt can still repair
+    .replace(/(?<!Ã)\u00AD|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
 
   const cap = (w) => w.replace(/\p{L}/u, (c) => c.toUpperCase());
   function setCase(s, mode) {
@@ -182,7 +216,7 @@
     if (opt.underscores && !LONG.includes(key)) s = s.replace(/_/g, ' ');
     if (opt.web) s = LONG.includes(key) ? s.split('\n').map(removeWeb).join('\n') : removeWeb(s);
     if (opt.case && CASE_FIELDS.includes(key)) s = setCase(s, opt.case);
-    if (opt.spaces) s = LONG.includes(key) ? s.trim() : s.replace(/\s+/g, ' ').trim();
+    if (opt.spaces) s = LONG.includes(key) ? s.trim() : s.replace(/(?:(?<!Ã)\u00A0|[^\S\u00A0])+/g, ' ').trim();
     return s;
   }
 

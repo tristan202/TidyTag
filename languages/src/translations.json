@@ -7647,6 +7647,14 @@
   "sv": "Titel, artist, album och de andra fälten",
   "es": "Título, artista, álbum y los demás campos"
  },
+ "Ændrer ikke noget i disse filer.": {
+  "en": "Changes nothing in these files.",
+  "de": "Ändert in diesen Dateien nichts.",
+  "fr": "Ne change rien dans ces fichiers.",
+  "it": "Non cambia nulla in questi file.",
+  "sv": "Ändrar ingenting i de här filerna.",
+  "es": "No cambia nada en estos archivos."
+ },
  "Tryk på den linje, hvor teksten ser rigtig ud.": {
   "en": "Tap the line where the text looks right.",
   "de": "Tippe auf die Zeile, in der der Text richtig aussieht.",

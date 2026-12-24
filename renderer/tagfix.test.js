@@ -26,7 +26,7 @@ test('DOS text is repaired both ways', () => {
 
 test('text that is right is never touched', () => {
   for (const s of ['Rødgrød med fløde', 'ÆØÅ æøå', 'Sigur Rós', 'Björk', 'Mötley Crüe', 'µ-Ziq', '25°C', 'N°5', 'Don’t Stop', 'Жуки',
-    '久石譲', 'AC⚡DC', '¿Qué?', 'Ænima', 'naïve', 'Señor', '“Heroes”', 'X – Y…', '½', 'Straße', 'ÅRHUS', 'Łódź', '¡Hola! ¡Olé!', '«Été»', '„Grüße“', 'A – B – C', 'Beyoncé®', 'Ágætis Byrjun', 'DJ Ötzi', 'Ça ira', 'Ø', 'Å – Æ', 'Mø', 'BLÅ ØJNE', 'plain', '']) eq(F.autoFix(s), s);
+    '久石譲', 'AC⚡DC', '¿Qué?', 'Ænima', 'naïve', 'Señor', '“Heroes”', 'X – Y…', '½', 'Straße', 'ÅRHUS', 'Łódź', '¡Hola! ¡Olé!', '«Été»', '„Grüße“', 'A – B – C', 'Beyoncé®', 'Ágætis Byrjun', 'DJ Ötzi', 'Ça ira', 'Ø', 'Å – Æ', 'Mø', 'Dvořák', 'Česká řeka', 'Irmã…', 'São João', 'Ψυχή', 'BLÅ ØJNE', 'plain', '']) eq(F.autoFix(s), s);
 });
 
 test('the picker shows different readings, the right one among them', () => {
@@ -41,10 +41,37 @@ test('the picker shows different readings, the right one among them', () => {
   assert.ok(F.isLost('Bl\uFFFD') && !F.isLost('Blå'));
 });
 
+test('one selection can hold files broken in different ways', () => {
+  const lost = ['Tabt \uFFFD\uFFFD tekst', 'Mere \uFFFD\uFFFD', 'x \uFFFD\uFFFD'];
+  const sample = (texts, name, s) => F.variants(texts).some((v) => v.name === name && v.sample.includes(s));
+  assert.ok(sample(['BlÃ¥', ...lost], 'UTF-8', 'Blå'));
+  assert.ok(sample(['BlÃ¥', 'R\x9Bd gr\x9Bd'], 'UTF-8', 'Blå'));
+  assert.ok(sample(['BlÃ¥', 'R\x9Bd gr\x9Bd'], 'DOS (CP850)', 'Rød grød'));
+  // what is right for one file is near the top, however little it helps the others
+  const mixed = F.variants(['K├ªrlighed p├Ñ ├år├╕', 'Kćrlighed pĺ Ćrř', 'KÃ¦rlighed pÃ¥ Ã\x86rÃ¸', 'Rødgrød', ...lost]);
+  assert.ok(mixed.slice(0, 4).some((v) => v.from === 'Windows-1250' && v.sample[0] === 'Kærlighed på Ærø'));
+  eq(F.variants(['R\x9Bd']).some((v) => v.name === 'UTF-8'), true); // always offered
+  eq(F.autoFix('blÃ¥ himmel og sÃ'), 'blå himmel og sÃ'); // cut off in the middle of a letter
+  eq(F.autoFix('BlÃ¥\uFFFD'), 'Blå\uFFFD');
+  eq(F.autoFix('blã¥ himmel'), 'blå himmel'); // broken, then made lower case
+});
+
+test('every common mix-up of Danish text is among the first choices', () => {
+  const right = 'Kærlighed på Ærø, Ål og blå Øjne';
+  const auto = ['K├ªrlighed p├Ñ ├år├╕, ├àl og bl├Ñ ├ÿjne', 'KĂŚrlighed pĂĽ Ă\x86rĂ¸, Ă\x85l og blĂĽ Ă\x98jne', 'Kµrlighed pσ ╞r°, ┼l og blσ ╪jne', 'Kζrlighed pε Ζrψ, Εl og blε Ψjne'];
+  const pick = ['Kćrlighed pĺ Ćrř, Ĺl og blĺ Řjne', 'Kęrlighed på Ęrų, Ål og blå Ųjne', 'Kærlighed på Ær¢, Ål og blå ¥jne', 'Kжrlighed pе Жrш, Еl og blе Шjne', 'KÊrlighed pÂ ∆r¯, ≈l og blÂ ÿjne', 'K‘rlighed p† ’r›, Źl og bl† ťjne'];
+  for (const s of auto) eq(F.autoFix(s), right);
+  for (const s of [...auto, ...pick]) {
+    const i = F.variants([s]).findIndex((v) => v.sample[0] === right);
+    assert.ok(i >= 0 && i < 4, `${s}: ${i}`);
+  }
+});
+
 test('cleaning', () => {
   const all = { spaces: true, invisible: true, web: true, underscores: true, case: '' };
   const c = (s, key = 'title', opt = all) => F.cleanValue(key, s, opt);
   eq(c('  A   b\u200B\u00A0c '), 'A b c');
+  for (const s of ['Ã\x98jne', 'dÃ\u00A0', 'Ã\u00ADs']) eq(c(s + 'x'), s + 'x'); // halves of broken letters: repairable
   eq(c('Song [www.site.com]'), 'Song');
   eq(c('Song - www.site.com'), 'Song');
   eq(c('Song (downloaded from https://x.y/z?a=1)'), 'Song');
