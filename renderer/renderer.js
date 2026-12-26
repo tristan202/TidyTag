@@ -612,7 +612,7 @@
     const files = state.items.slice(); // the list cannot change while the editor is open
     await TAGEDITOR.open({
       index: start, count: files.length, fileAt: (i) => files[i]?.path || '',
-      keep: bool('Editor', 'KeepTimestamp', false), setKeep: setKeepDate, genres: () => API.genreList(),
+      keep: bool('Editor', 'KeepTimestamp', false), setKeep: setKeepDate, genres: () => API.genreList(), web: webHost(),
       saved: (i, track) => { // from: FileSaved
         const old = files[i];
         if (!state.all.includes(old)) return;

@@ -183,6 +183,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 .web-side .chk-label.sub { margin-left: 20px; }
 .web-status { flex: 1; text-align: left !important; }
 
+/* ---------- cover search (Rediger tag) ---------- */
+.modal.cover-search { width: 850px; max-width: 96vw; display: flex; flex-direction: column; gap: 10px; }
+.cover-search .web-search .input { width: 150px; }
+.cover-search .web-status { white-space: normal; }
+.cover-grid { height: min(430px, 60vh); overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
+.cover-hit { min-width: 0; padding: 6px; display: flex; flex-direction: column; gap: 3px; text-align: left; font: inherit; font-size: 12px; color: var(--text); background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.cover-hit:hover, .cover-hit:focus-visible { border-color: var(--accent); outline: none; }
+.cover-hit img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--bg); }
+.cover-hit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ---------- genre list, keyboard shortcuts ---------- */
 .modal.genre-form { max-width: 600px; width: 560px; }
 .genres { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

@@ -29,7 +29,10 @@
     for (const k of MEMOS) if (k in out) out[k] = out[k].replace(/\r?\n/g, '\r\n');
     return out;
   }
-  return { create, setModified, needsQuestion, next, isTrueFlag, collectFields, FLAGS };
+  // as Rust's set_front_cover: the new front cover first, other pictures (back, booklet, ...) kept
+  const withFront = (pictures, img) => [{ picType: 3, mime: img.mime, description: '', data: img.data },
+    ...pictures.filter((p) => p.picType !== 3)];
+  return { create, setModified, needsQuestion, next, isTrueFlag, collectFields, withFront, FLAGS };
 });
 
 (function () {
@@ -74,7 +77,7 @@
   const row = (k, cls) => `<span class="lbl">${esc(cap(k))}</span>${input(k, cls)}`;
 
   /** host: { index, count, fileAt(i) -> path, keep, setKeep(on) -> Promise, saved(i, track),
-   *  genres() -> Promise<[string]> }. Resolves when the editor is closed. */
+   *  genres() -> Promise<[string]>, web: COVERSEARCH's host }. Resolves when the editor is closed. */
   function open(host) {
     return new Promise((resolve) => {
       const st = E.create(host.index, host.count);
@@ -93,7 +96,8 @@
             <div class="frow"><button class="btn" data-ed="add">${esc(label(t('Tilføj...')))}</button>
               <button class="btn" data-ed="remove">${esc(label(t('Fjern')))}</button>
               <button class="btn" data-ed="savepic">${esc(label(t('Gem som...')))}</button></div>
-            <div class="frow"><button class="btn" data-ed="prevpic">&lt;</button><button class="btn" data-ed="nextpic">&gt;</button></div></div></div></div>
+            <div class="frow"><button class="btn" data-ed="prevpic">&lt;</button><button class="btn" data-ed="nextpic">&gt;</button>
+              <button class="btn" data-ed="webpic">${esc(label(t('Søg online...')))}</button></div></div></div></div>
         <div class="tab-page" data-page="more" hidden><div class="ed-more">
           <div class="ed-grid">${MORE_LEFT.map((k) => row(k)).join('')}</div>
           <div class="ed-grid">${MORE_RIGHT.map((k) => row(k)).join('')}</div>
@@ -126,7 +130,7 @@
       // from: UpdateButtons
       function updateButtons() {
         const w = writable(), has = pictures.length > 0, mv = E.next(st.index, st.count);
-        const en = { save: w, saveprev: w && mv.prev, savenext: w && mv.next, add: w, remove: w && has, savepic: has,
+        const en = { save: w, saveprev: w && mv.prev, savenext: w && mv.next, add: w, webpic: w, remove: w && has, savepic: has,
           prevpic: has && pic > 0, nextpic: has && pic < pictures.length - 1 };
         for (const [k, on] of Object.entries(en)) q(`[data-ed="${k}"]`).disabled = busy || !on;
       }
@@ -217,6 +221,16 @@
         showPicture();
         setModified(true);
       }
+      async function searchPicture() {
+        const v = (k) => q(`[data-f="${k}"]`).value.trim();
+        const img = await COVERSEARCH.open({ artist: v('artist') || v('albumArtist'), title: v('title'), album: v('album') }, host.web);
+        q('[data-ed="webpic"]').focus();
+        if (!img) return;
+        pictures = E.withFront(pictures, img);
+        pic = 0;
+        showPicture();
+        setModified(true);
+      }
       async function savePicture() {
         const p = pictures[pic];
         if (!p) return;
@@ -250,6 +264,7 @@
         else if (a === 'savenext') { if (await saveCurrent()) load(st.index + 1); }
         else if (a === 'close') close();
         else if (a === 'add') addPicture();
+        else if (a === 'webpic') searchPicture();
         else if (a === 'remove') { pictures.splice(pic, 1); showPicture(); setModified(true); }
         else if (a === 'savepic') savePicture();
         else if (a === 'prevpic') { pic -= 1; showPicture(); }

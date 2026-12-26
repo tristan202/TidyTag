@@ -7766,5 +7766,29 @@
   "it": "il telefono non può decodificare il file (errore %s)",
   "sv": "telefonen kan inte avkoda filen (fel %s)",
   "es": "el teléfono no puede decodificar el archivo (error %s)"
+ },
+ "Søg online...": {
+  "en": "Search online...",
+  "de": "Online suchen...",
+  "fr": "Rechercher en ligne...",
+  "it": "Cerca online...",
+  "sv": "Sök online...",
+  "es": "Buscar en línea..."
+ },
+ "Søg efter cover": {
+  "en": "Search for cover",
+  "de": "Cover suchen",
+  "fr": "Rechercher une pochette",
+  "it": "Cerca copertina",
+  "sv": "Sök efter omslag",
+  "es": "Buscar carátula"
+ },
+ "Klik på et cover for at bruge det. Det skrives først i filen, når du gemmer.": {
+  "en": "Click a cover to use it. It is not written to the file until you save.",
+  "de": "Klicken Sie auf ein Cover, um es zu verwenden. Es wird erst beim Speichern in die Datei geschrieben.",
+  "fr": "Cliquez sur une pochette pour l'utiliser. Elle n'est écrite dans le fichier qu'à l'enregistrement.",
+  "it": "Fai clic su una copertina per usarla. Viene scritta nel file solo quando salvi.",
+  "sv": "Klicka på ett omslag för att använda det. Det skrivs till filen först när du sparar.",
+  "es": "Haga clic en una carátula para usarla. No se escribe en el archivo hasta que guarde."
  }
 }

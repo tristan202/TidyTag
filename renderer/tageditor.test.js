@@ -31,3 +31,9 @@ test('comment and lyrics keep Windows line breaks, as 1.2\'s memo', () => {
   const f = E.collectFields({ comment: 'a\nb', lyrics: 'x\r\ny\nz', title: 't' });
   assert.deepStrictEqual(f, { comment: 'a\r\nb', lyrics: 'x\r\ny\r\nz', title: 't' });
 });
+
+test('an online cover replaces the front cover and keeps the other pictures', () => {
+  const pics = [{ picType: 4, data: 'back' }, { picType: 3, data: 'old' }];
+  assert.deepStrictEqual(E.withFront(pics, { mime: 'image/png', data: 'new' }),
+    [{ picType: 3, mime: 'image/png', description: '', data: 'new' }, { picType: 4, data: 'back' }]);
+});
