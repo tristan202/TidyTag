@@ -19,20 +19,21 @@ test('targets fall back to selection', () => {
 
 test('multiValues only ticked, trimmed', () => {
   const r = SAVE.multiValues({ artist: { on: true, value: ' A ' }, album: { on: false, value: 'X' } });
-  assert.deepStrictEqual(r.fields, { artist: 'A' });
+  assert.deepStrictEqual(r, { artist: 'A' });
 });
 
-test('cleared fields are listed', () => {
+test('an empty ticked field clears the tag', () => {
   I18N.setLang('da');
   const r = SAVE.multiValues({ comment: { on: true, value: '  ' } });
-  assert.deepStrictEqual(r.fields, { comment: '' });
-  assert.deepStrictEqual(r.cleared, ['Kommentar']);
+  assert.deepStrictEqual(r, { comment: '' });
 });
 
-test('confirm text', () => {
+test('the question only tells how many files change', async () => {
   I18N.setLang('da');
-  assert.strictEqual(SAVE.confirmText(3, ['Kommentar']), 'Gem i 3 filer?\nDisse felter bliver ryddet: Kommentar');
-  assert.strictEqual(SAVE.confirmText(1, []), 'Gem i 1 filer?');
+  const state = { items: [tr({ name: 'a', checked: true }), tr({ name: 'b', checked: true })], sel: new Set(), scanning: false, writing: false };
+  let asked = '';
+  await SAVE.save(state, { comment: { on: true, value: '' } }, { confirm: async (title, text) => { asked = text; return false; } });
+  assert.strictEqual(asked, 'Ændre 2 filer?');
 });
 
 test('done text', () => {

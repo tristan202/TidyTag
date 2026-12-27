@@ -143,6 +143,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); margi
 .hcell { position: relative; flex-shrink: 0; padding: 5px 8px; color: var(--muted); font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; user-select: none; }
 .hcell:hover { color: var(--text); }
 .hcell.num { text-align: right; }
+.hcell.chk { padding: 5px 0; text-align: center; font-size: inherit; cursor: pointer; }
 .hcell.sorted { color: var(--text); }
 .hcell .arrow { color: var(--accent); margin-left: 4px; font-size: 9px; }
 .hcell .grip { position: absolute; right: 0; top: 4px; bottom: 4px; width: 5px; cursor: col-resize; border-right: 1px solid var(--border); }

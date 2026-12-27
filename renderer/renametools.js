@@ -60,18 +60,16 @@
     return [mask, ...list.filter((m) => m !== mask)].slice(0, MAX_MASKS);
   }
 
-  // from: ButtonRenameDoClick — the question's examples and the "nothing to rename" problems
+  // from: ButtonRenameDoClick — how many files, and the "nothing to rename" problems
   function renameConfirm(rows, tr) {
     const okCount = rows.filter((r) => r.status === 'Ok').length;
-    const skipped = rows.length - okCount - rows.filter((r) => r.status === 'Unchanged').length;
-    let examples = '', problems = '';
+    let problems = '';
     for (const r of rows) {
-      if (r.status === 'Ok' && examples.length < 400) examples += `${baseName(r.oldName)}  →  ${baseName(r.newName)}\n`;
       if (r.status !== 'Unchanged' && r.status !== 'Ok' && problems.length < 600) {
         problems += `${baseName(r.oldName)}: ${tr(STATUS_TEXT[r.status])}${r.detail ? ` (${tr(r.detail)})` : ''}\n`;
       }
     }
-    return { okCount, skipped, examples, problems };
+    return { okCount, problems };
   }
 
   // from: ButtonF2TWriteClick — a file is written only when one of the mask's fields changes,

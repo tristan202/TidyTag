@@ -1674,6 +1674,8 @@
   "rsOpdateringFejl": "Kunne ikke søge efter eller installere opdateringen:\n%s",
   "rsHenterOpdatering": "Henter opdatering... %d%%",
   "rsSoegOpdateringerVedStart": "Søg efter opdateringer, når TidyTag starter",
+  "rsBekraeftFlereFiler": "Spørg, før tags eller navne ændres i flere filer",
+  "rsAfkrydsAlleIngen": "Afkryds alle eller ingen",
   "rsFjernTelefon": "Fjern telefon",
   "rsFjernTelefonSpm": "Fjern %s fra TidyTag? Den skal parres igen for at kunne bruges.",
   "rsAlleFilerIListenD": "Alle filer i listen (%d)",

@@ -96,7 +96,7 @@
       async function run() {
         const ready = rows.filter((r) => r.status === 'ready');
         if (busy || !ready.length) return;
-        if (!(await DIALOG.confirm(t(RS.rsSkrivTags), t(RS.rsSkrivTagsIDFiler, ready.length)))) return;
+        if (!(await DIALOG.confirmBatch(t(RS.rsSkrivTags), t(RS.rsSkrivTagsIDFiler, ready.length)))) return;
         host.addToHistory('FileToTagMasks', opts().mask);
         saveOptions();
         busy = true;

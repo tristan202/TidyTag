@@ -98,7 +98,7 @@
         await update(); // the files on disk may have changed since the last preview
         const ok = rows.filter((r) => r.status === 'Ok').length;
         if (!ok) return;
-        if (!(await DIALOG.confirm(t(fm ? RS.rsOmdoebMapper : RS.rsOmdoebFiler), t(fm ? RS.rsOmdoebDMapper : RS.rsOmdoebDFiler, ok)))) return;
+        if (!(await DIALOG[fm ? 'confirm' : 'confirmBatch'](t(fm ? RS.rsOmdoebMapper : RS.rsOmdoebFiler), t(fm ? RS.rsOmdoebDMapper : RS.rsOmdoebDFiler, ok)))) return;
         if (!host.canStart()) return;
         host.addToHistory(histSection, opts().mask);
         saveOptions();

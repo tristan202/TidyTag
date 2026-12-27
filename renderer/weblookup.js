@@ -208,7 +208,7 @@
         const pairs = WEBMATCH.pairs(rows);
         if (!opt.fields.size && !opt.coverTags && !opt.coverFolder) return DIALOG.info(t(RS.rsVaelgHvadDerSkalSkrives));
         // in a batch the button itself is the decision; asking again for every song is just a click more
-        if (!isBatch && !(await DIALOG.confirm(t(RS.rsSkrivTags), t(RS.rsSkrivOplysningerFraSI, detail.release.title, pairs.length)))) return;
+        if (!isBatch && !(await DIALOG.confirmBatch(t(RS.rsSkrivTags), t(RS.rsSkrivOplysningerFraSI, detail.release.title, pairs.length)))) return;
         saveOptions();
         setBusy(true);
         const errors = [];

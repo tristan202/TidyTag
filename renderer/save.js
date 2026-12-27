@@ -17,17 +17,11 @@
 
   // from: ButtonMultiSaveClick — only ticked fields, trimmed; empty ones are cleared
   function multiValues(form) {
-    const fields = {}, cleared = [];
+    const fields = {};
     for (const [key, f] of Object.entries(form)) {
-      if (!f.on) continue;
-      fields[key] = f.value.trim();
-      if (!fields[key]) cleared.push(t(MENUDATA.fieldCaptions[key]));
+      if (f.on) fields[key] = f.value.trim();
     }
-    return { fields, cleared };
-  }
-
-  function confirmText(n, cleared) {
-    return t(RS.rsGemIDFiler, n) + (cleared.length ? '\n' + t(RS.rsDisseFelterBliverRyddet) + cleared.join(', ') : '');
+    return fields;
   }
 
   // from: WriteFieldsBatch
@@ -47,17 +41,17 @@
    *  write(items) }. Everything is checked again after the question: the window is not blocked
    *  while it is open (F5 can start reading the folder). */
   async function save(state, form, ui) {
-    const { fields, cleared } = multiValues(form);
+    const fields = multiValues(form);
     if (!Object.keys(fields).length) return ui.info(t(RS.rsSaetFluebenVedDeFelter));
     if (!canStartBatch(state)) return ui.info(t(RS.rsVentVenligstTilAlleTags));
     const { items } = targets(state);
     if (!items.length) return ui.info(t(RS.rsAfkrydsEllerMarkerDeFiler));
-    if (!(await ui.confirm(t(RS.rsGemTags), confirmText(items.length, cleared)))) return;
+    if (!(await ui.confirm(t(RS.rsGemTags), t(RS.rsAendreDFiler, items.length)))) return;
     if (!canStartBatch(state)) return ui.info(t(RS.rsVentVenligstTilAlleTags));
     const now = targets(state).items.filter((tr) => items.includes(tr));
     if (!now.length) return ui.info(t(RS.rsAfkrydsEllerMarkerDeFiler));
     return ui.write(now.map((tr) => ({ path: tr.path, values: fields, cover: null })));
   }
 
-  return { targets, multiValues, confirmText, doneText, canStartBatch, closeAction, save };
+  return { targets, multiValues, doneText, canStartBatch, closeAction, save };
 });

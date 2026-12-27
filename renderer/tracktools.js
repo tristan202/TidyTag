@@ -90,7 +90,7 @@
       async function write() {
         const todo = rows.filter((r) => r.status === 'rsAendres');
         if (!todo.length || busy) return;
-        if (!(await DIALOG.confirm(t(RS.rsGemSpornumre), t(RS.rsGemNyeSpornumreID, todo.length)))) return;
+        if (!(await DIALOG.confirmBatch(t(RS.rsGemSpornumre), t(RS.rsGemNyeSpornumreID, todo.length)))) return;
         saveOptions();
         busy = true;
         show();

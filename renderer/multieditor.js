@@ -20,7 +20,6 @@
   }
 
   // from: ButtonApplyClick — ticked rows that are empty clear their field
-  const clearedKeys = (rows) => rows.filter((r) => r.on && !ptrim(r.value)).map((r) => r.key);
 
   /** rows: [{ key, on, value }]; cover: null | { mode: 'replace', mime, data } | { mode: 'remove' } */
   function buildItems(tracks, rows, cover) {
@@ -30,7 +29,7 @@
     return tracks.map((tr) => ({ path: tr.path, values: { ...values }, cover: null, pictures, removeCovers: cover?.mode === 'remove' }));
   }
 
-  return { EDIT_FIELDS, commonValue, clearedKeys, buildItems };
+  return { EDIT_FIELDS, commonValue, buildItems };
 });
 
 (function () {
@@ -118,11 +117,7 @@
         const rs = rows();
         const coverMode = q('[data-remove]').checked ? { mode: 'remove' } : q('[data-replace]').checked && cover ? { mode: 'replace', ...cover } : null;
         if (!rs.some((r) => r.on) && !coverMode) return DIALOG.info(t(RS.rsSaetFluebenVedDeFelter));
-        const cleared = MULTI.clearedKeys(rs).map(cap);
-        const ok = cleared.length
-          ? await DIALOG.confirm(t(RS.rsRydFelter), t(RS.rsFelterneSErTommeOg, cleared.join(', '), n))
-          : await DIALOG.confirm(t(RS.rsGem), t(RS.rsGemAendringerneIDFiler, n));
-        if (!ok) return;
+        if (!(await DIALOG.confirmBatch(t(RS.rsGem), t(RS.rsAendreDFiler, n)))) return;
         setRunning(true);
         const status = q('[data-status]'), bar = q('progress');
         let msg = null;

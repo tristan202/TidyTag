@@ -27,6 +27,8 @@
     (S[sec.toLowerCase()] ||= {})[key.toLowerCase()] = String(value);
     API.settingsSet(sec, key, value);
   }
+  /** The question before the tags or names of several files are changed; the settings can turn it off. */
+  DIALOG.confirmBatch = async (title, text) => !bool('Main', 'ConfirmBatch', true) || DIALOG.confirm(title, text);
   const list = (sec, n) => Array.from({ length: n }, (_, i) => get(sec, 'Dir' + i)).filter(Boolean);
   function saveList(sec, items) {
     S[sec.toLowerCase()] = Object.fromEntries(items.map((p, i) => ['dir' + i, p]));
@@ -219,7 +221,7 @@
   function saveMulti(form) {
     return SAVE.save(state, form, {
       info: (text, title) => DIALOG.info(text, title),
-      confirm: (title, text) => DIALOG.confirm(title, text),
+      confirm: (title, text) => DIALOG.confirmBatch(title, text),
       write: (items) => startWrite(t(RS.rsMultiFilTagEditor), (id) => API.writeTagsBatch(items, id)),
     });
   }
@@ -296,8 +298,13 @@
   const listEl = $('#list'), headEl = $('#list-head'), rowsEl = $('#list-rows');
   const cellClass = (c) => (c.kind === 'check' ? 'cell chk' : c.numeric ? 'cell num' : 'cell');
 
+  const allChecked = () => state.items.length > 0 && state.items.every((tr) => tr.checked);
+  const checkMark = () => (allChecked() ? '☑' : '☐');
   function renderHeader() {
     headEl.innerHTML = COLS.map((c, i) => {
+      if (c.kind === 'check') {
+        return `<div class="hcell chk" data-c="${i}" style="width:${widths[i]}px" title="${esc(t(RS.rsAfkrydsAlleIngen))}"><span data-all>${checkMark()}</span><span class="grip" data-g="${i}"></span></div>`;
+      }
       const sorted = state.sort.col === i;
       const arrow = sorted ? `<span class="arrow">${state.sort.desc ? '▼' : '▲'}</span>` : '';
       return `<div class="hcell${c.numeric ? ' num' : ''}${sorted ? ' sorted' : ''}" data-c="${i}" style="width:${widths[i]}px">${esc(t(c.caption))}${arrow}<span class="grip" data-g="${i}"></span></div>`;
@@ -310,6 +317,11 @@
     const h = ev.target.closest('.hcell');
     if (!h) return;
     const i = Number(h.dataset.c);
+    if (COLS[i].kind === 'check') { // checks every file, or none when all are checked
+      const on = !allChecked();
+      checkAll((tr) => { tr.checked = on; });
+      return;
+    }
     const s = state.sort;
     if (i === s.col) s.desc = !s.desc;
     else { s.col2 = s.col; s.desc2 = s.desc; s.col = i; s.desc = false; }
@@ -467,6 +479,8 @@
     const texts = LIST.statusTexts(state.items, selectedTracks(), state.all.length - state.items.length);
     texts.forEach((s, i) => { $('#sb-' + i).textContent = s; });
     $('#sb-5').textContent = state.message;
+    const all = headEl.querySelector('[data-all]');
+    if (all) all.textContent = checkMark();
   }
 
   // ---------- favourites (1.2's popup) ----------
@@ -510,7 +524,7 @@
     if (!items) return;
     const n = TOOLS.writeItems(items, planFn).length;
     if (!n) return DIALOG.info(t(RS.rsIngenFilerAendres), what);
-    if (!(await DIALOG.confirm(what, t(RS.rsAendreDFiler, n)))) return;
+    if (!(await DIALOG.confirmBatch(what, t(RS.rsAendreDFiler, n)))) return;
     const now = await stillTargets(items);
     if (now) startWrite(what, (id) => API.writeTagsBatch(TOOLS.writeItems(now, planFn), id));
   }
@@ -568,7 +582,7 @@
     if (!items) return;
     const mp3 = items.filter((tr) => /\.mp3$/i.test(tr.path));
     if (!mp3.length) return DIALOG.info(t(RS.rsIngenMpFiler), what);
-    if (!(await DIALOG.confirm(what, t(RS.rsSynkroniserTagsIDMpFiler, mp3.length)))) return;
+    if (!(await DIALOG.confirmBatch(what, t(RS.rsSynkroniserTagsIDMpFiler, mp3.length)))) return;
     const now = await stillTargets(mp3);
     if (now) startWrite(what, (id) => API.id3SyncBatch(now.map((tr) => tr.path), r.direction, r.existing, id), { showSkipped: false });
   }
@@ -729,8 +743,7 @@
     const rows = await API.planRename(items, o.mask, o);
     const c = RENAMETOOLS.renameConfirm(rows, statusTr);
     if (!c.okCount) return DIALOG.info(c.problems || t(RS.rsAlleFilerHarAlleredeDet), t(RS.rsIntetAtOmdoebe));
-    const text = t(RS.rsOmdoebDFilerS, c.okCount, c.skipped > 0 ? t(RS.rsDSpringesOverBrugForhaandsvis, c.skipped) : '');
-    if (!(await DIALOG.confirm(t(RS.rsOmdoebFiler), text + '\n\n' + c.examples))) return;
+    if (!(await DIALOG.confirmBatch(t(RS.rsOmdoebFiler), t(RS.rsOmdoebDFiler, c.okCount)))) return;
     if (!SAVE.canStartBatch(state)) return DIALOG.info(t(RS.rsVentVenligstTilAlleTags));
     addToHistory('RenameMasks', o.mask);
     PANEL.saveInline();
@@ -756,8 +769,7 @@
     const matches = await API.matchFileNames(items.map((tr) => tr.path), o.mask, o.underscores, o.caseMode);
     const r = RENAMETOOLS.f2tItems(items, matches);
     if (!r.ready) return DIALOG.info(t(RS.rsIngenFilerAendresDPasser, r.noMatch), t(RS.rsIntetAtSkrive));
-    const text = t(RS.rsSkrivTagsFraFilnavnetI, r.ready, r.noMatch > 0 ? t(RS.rsDPasserIkkeTilMasken, r.noMatch) : '');
-    if (!(await DIALOG.confirm(t(RS.rsSkrivTags), text))) return;
+    if (!(await DIALOG.confirmBatch(t(RS.rsSkrivTags), t(RS.rsSkrivTagsIDFiler, r.ready)))) return;
     const now = await stillTargets(items);
     if (!now) return;
     addToHistory('FileToTagMasks', o.mask);

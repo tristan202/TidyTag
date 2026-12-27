@@ -135,7 +135,7 @@
       // from: ButtonImportWriteClick
       async function write() {
         const items = X.writeItems(rows);
-        if (!items.length || !(await DIALOG.confirm(t(F.rsImporterTags), t(F.rsSkrivDeImporteredeVaerdierI, items.length)))) return;
+        if (!items.length || !(await DIALOG.confirmBatch(t(F.rsImporterTags), t(F.rsSkrivDeImporteredeVaerdierI, items.length)))) return;
         saveOptions();
         writing = true;
         showRows();

@@ -12,6 +12,12 @@ test("defaults are 1.2's", () => {
     [128, 0, "%1 - %2", "%f", true, true, 600, 90]);
 });
 
+test('the question before a batch is on until it is turned off', () => {
+  const a = SETTINGS.read(ini({}));
+  assert.strictEqual(a.confirmBatch, true);
+  assert.deepStrictEqual(SETTINGS.changes(a, { ...a, confirmBatch: false }), [{ sec: 'Main', key: 'ConfirmBatch', value: '0' }]);
+});
+
 test('nothing changed writes nothing', () => {
   const o = SETTINGS.read(ini({ 'FileList/LowBitrate': '192', 'Main/FixedStartFolder': '1' }), { players: ['mp3=C:\\P\\a.exe'] });
   assert.deepStrictEqual(SETTINGS.changes(o, structuredClone(o)), []);

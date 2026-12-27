@@ -7015,6 +7015,22 @@
   "sv": "Hämtar uppdatering... %d%%",
   "es": "Descargando actualización... %d%%"
  },
+ "Spørg, før tags eller navne ændres i flere filer": {
+  "en": "Ask before changing the tags or names of several files",
+  "de": "Vor dem Ändern von Tags oder Namen mehrerer Dateien fragen",
+  "fr": "Demander avant de modifier les tags ou les noms de plusieurs fichiers",
+  "it": "Chiedi prima di modificare i tag o i nomi di più file",
+  "sv": "Fråga innan taggar eller namn ändras i flera filer",
+  "es": "Preguntar antes de cambiar las etiquetas o los nombres de varios archivos"
+ },
+ "Afkryds alle eller ingen": {
+  "en": "Check all or none",
+  "de": "Alle oder keine ankreuzen",
+  "fr": "Cocher tout ou rien",
+  "it": "Seleziona tutti o nessuno",
+  "sv": "Markera alla eller inga",
+  "es": "Marcar todos o ninguno"
+ },
  "Søg efter opdateringer, når TidyTag starter": {
   "en": "Check for updates when TidyTag starts",
   "de": "Beim Start von TidyTag nach Updates suchen",

@@ -22,9 +22,8 @@ test('multi editor replaces or removes covers', () => {
   assert.strictEqual(M.buildItems(ts, [], { mode: 'remove' })[0].removeCovers, true);
 });
 
-test('common values and the fields that would be cleared', () => {
+test('common values', () => {
   const ts = [tr('1', { artist: 'A', album: 'X' }), tr('2', { artist: 'A', album: 'Y' })];
   assert.deepStrictEqual(M.commonValue(ts, 'artist'), { value: 'A', same: true });
   assert.deepStrictEqual(M.commonValue(ts, 'album'), { value: '', same: false });
-  assert.deepStrictEqual(M.clearedKeys([{ key: 'artist', on: true, value: ' ' }, { key: 'album', on: false, value: '' }]), ['artist']);
 });
