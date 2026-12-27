@@ -92,7 +92,7 @@
   }
   // the Alle/Ingen buttons (delegated: the form is built from a string)
   addEventListener('click', (e) => {
-    const b = e.target.closest('[data-all], [data-none]');
+    const b = e.target.closest('.modal [data-all], .modal [data-none]');
     if (!b) return;
     b.closest('.modal').querySelectorAll('[data-k]').forEach((c) => { c.checked = b.hasAttribute('data-all'); });
   });

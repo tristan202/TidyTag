@@ -52,3 +52,9 @@ test('the export/import dialog uses the written files after Skriv tags', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, 'exportimport.js'), 'utf8');
   assert.ok(src.includes('all = X.freshTracks(all, msg)') && src.includes('subset = X.freshTracks(subset, msg)'));
 });
+
+test('the Alle/Ingen buttons only answer clicks inside a dialog', () => {
+  // the file list's header mark is also [data-all]; a click on it threw, as it has no .modal around it
+  const src = fs.readFileSync(path.join(__dirname, 'forms.js'), 'utf8');
+  assert.ok(src.includes("closest('.modal [data-all], .modal [data-none]')"));
+});
