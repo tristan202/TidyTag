@@ -3,7 +3,7 @@ members = [".", "core"]
 
 [package]
 name = "tidytag"
-version = "2.2.3"
+version = "2.2.4"
 edition = "2021"
 
 [build-dependencies]
